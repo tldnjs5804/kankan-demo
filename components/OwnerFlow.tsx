@@ -271,7 +271,7 @@ function Row({ rid, name, hours, step }: { rid: number; name: string; hours: num
             aria-label={label}
             role="img"
             className={`relative grid min-h-[5.25rem] content-start gap-1 rounded-xl p-1.5 transition-[box-shadow,background-color] duration-300 ${
-              vac ? 'bg-orange-50/70 ring-2 ring-orange-400 ring-dashed' : 'bg-stone-50 ring-1 ring-stone-200/80'
+              vac ? 'bg-orange-50/70 border-2 border-dashed border-orange-400' : 'bg-stone-50 ring-1 ring-stone-200/80'
             } ${focus ? 'shadow-[0_0_0_3px_rgba(13,148,136,0.35)]' : ''}`}
           >
             {block && (
@@ -329,7 +329,7 @@ function Legend() {
     <ul className="flex flex-wrap justify-end gap-x-3 gap-y-1 text-[11px] text-stone-600" aria-label="범례">
       <li className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-teal-600" />예약</li>
       <li className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-teal-800" />대기로 옮겨옴</li>
-      <li className="flex items-center gap-1"><span className="size-2.5 rounded-sm ring-2 ring-orange-400 ring-dashed" />공실</li>
+      <li className="flex items-center gap-1"><span className="size-2.5 rounded-sm border-2 border-dashed border-orange-400" />공실</li>
       <li className="flex items-center gap-1"><span className="size-2.5 rounded-full bg-orange-600" />안내 문자</li>
     </ul>
   );
