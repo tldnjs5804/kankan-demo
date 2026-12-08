@@ -53,4 +53,31 @@ describe('buildOwnerStory', () => {
       expect(s.owner.length).toBeGreaterThan(0);
     }
   });
+
+  it('단계마다 행동한 손님의 휴대폰 화면 장면이 순서대로 있다', () => {
+    const kinds = (k: string) => step(k).scenes.map((sc) => `${sc.who}:${sc.kind}`);
+    expect(kinds('A-book')).toEqual(['A:grid', 'A:book', 'A:done']);
+    expect(kinds('D-book')).toEqual(['D:grid', 'D:book', 'D:done']);
+    expect(kinds('E-wait')).toEqual(['E:grid', 'E:wait', 'E:done']);
+    expect(kinds('A-cancel')).toEqual(['A:me', 'A:done', 'D:sms']);
+    expect(kinds('D-move')).toEqual(['D:offer', 'D:done', 'E:sms']);
+    expect(kinds('E-fill')).toEqual(['E:offer', 'E:done']);
+  });
+
+  it('D의 예약 장면은 C룸 15시가 1순위, A룸 15시가 2순위다', () => {
+    const book = step('D-book').scenes.find((sc) => sc.kind === 'book');
+    expect(book).toMatchObject({ resourceId: room('C룸'), rank2: { resourceId: room('A룸') } });
+  });
+
+  it('시간표 장면은 행동 직전 시간표(마감 여부)를 담는다', () => {
+    const grid = step('D-book').scenes[0];
+    expect(grid.kind === 'grid' && grid.taken.some((t) => t.resourceId === room('A룸'))).toBe(true);
+    const egrid = step('E-wait').scenes[0];
+    expect(egrid.kind === 'grid' && egrid.taken.length).toBe(4);
+  });
+
+  it('문자 장면은 실제 발송된 제안 문자 본문을 쓴다', () => {
+    const sms = step('A-cancel').scenes.find((sc) => sc.kind === 'sms');
+    expect(sms && sms.kind === 'sms' && sms.body).toMatch(/자리가 났어요/);
+  });
 });

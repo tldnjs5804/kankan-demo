@@ -1,44 +1,71 @@
 'use client';
 // 사장님 "한눈에 보는 흐름" 재생기: 서버가 실제 엔진으로 만든 스냅샷(OwnerStory)을 단계별로 보여 준다.
 // 같은 손님 블록은 layoutId로 이어져 있어 D 손님이 C룸 → A룸으로 옮겨 가는 모습이 그대로 보인다.
+// 오른쪽 손님 휴대폰이 장면을 넘기다가 손님이 버튼을 누른 순간(완료 장면)에 사장님 시간표가 함께 바뀐다.
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'framer-motion';
 import { CalendarCheck2, CalendarX2, ChevronLeft, ChevronRight, Hourglass, MessageSquareText, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { CustomerPhone } from './CustomerPhone';
 import { HOUR } from '@/lib/engine';
 import { STAGE_LABEL, fmtTime } from '@/lib/format';
 import type { Letter, OwnerStory, StorySms } from '@/lib/service/story';
 
-const STEP_MS = 3200;
+const SCENE_MS = 1700;
+const HOLD_MS = 1500;
 const SMS_KIND: Record<string, string> = { CONFIRM: '예약 확정', WAITLIST: '대기 등록', OFFER: '자리 안내', CANCEL: '취소' };
+const SCENE_LABEL: Record<string, string> = { grid: '시간표', book: '예약 시트', wait: '대기 시트', me: '내 예약', sms: '문자 받음', offer: '자리 안내 링크', done: '완료' };
 const VAC_STAGE: Record<string, string> = { RANK1: '1순위 대기자 안내 중', RANK2: '2순위 대기자 안내 중', PULL: '당김 안내 중', TIMEDEAL: '타임딜' };
 
 export function OwnerFlow({ story }: { story: OwnerStory }) {
   const [i, setI] = useState(0);
+  const [sc, setSc] = useState(0);
   const [playing, setPlaying] = useState(false);
   const last = story.steps.length - 1;
-  const s = story.steps[i];
+  const step = story.steps[i];
+  const scenes = step.scenes;
+  const commitAt = Math.max(0, scenes.findIndex((x) => x.kind === 'done'));
+  const committed = sc >= commitAt;
+  // 손님이 버튼을 누르기 전에는 직전 단계 시간표를 보여 준다
+  const empty = useMemo(() => ({ ...story.steps[0], blocks: [], waits: [], vacancies: [], offers: [], sms: [], kpi: { booked: 0, waiting: 0, open: 0, filled: 0 } }), [story]);
+  const s = committed ? step : { ...(story.steps[i - 1] ?? empty), focus: step.focus, actor: step.actor };
 
+  // 단계 안의 휴대폰 장면 자동 넘김
+  useEffect(() => {
+    if (sc >= scenes.length - 1) return;
+    const t = setTimeout(() => setSc((x) => x + 1), SCENE_MS);
+    return () => clearTimeout(t);
+  }, [sc, scenes.length, i]);
+
+  // 자동 재생: 마지막 장면을 잠깐 보여 준 뒤 다음 단계
   useEffect(() => {
     if (!playing) return;
+    if (sc < scenes.length - 1) return;
     if (i >= last) {
       setPlaying(false);
       return;
     }
-    const t = setTimeout(() => setI((x) => Math.min(last, x + 1)), STEP_MS);
+    const t = setTimeout(() => {
+      setI((x) => Math.min(last, x + 1));
+      setSc(0);
+    }, HOLD_MS);
     return () => clearTimeout(t);
-  }, [playing, i, last]);
+  }, [playing, sc, scenes.length, i, last]);
 
   const hours = useMemo(() => Array.from({ length: Math.round((story.to - story.from) / HOUR) }, (_, k) => story.from + k * HOUR), [story]);
   const sms = useMemo(
-    () => story.steps.slice(0, i + 1).flatMap((st, si) => st.sms.map((m, mi) => ({ ...m, key: `${si}-${mi}`, fresh: si === i }))).reverse(),
-    [story, i],
+    () => story.steps.slice(0, committed ? i + 1 : i).flatMap((st, si) => st.sms.map((m, mi) => ({ ...m, key: `${si}-${mi}`, fresh: si === i }))).reverse(),
+    [story, i, committed],
   );
   const roomName = (id: number) => story.resources.find((r) => r.id === id)?.name ?? '';
 
   const go = (n: number) => {
     setPlaying(false);
     setI(Math.max(0, Math.min(last, n)));
+    setSc(0);
   };
+  const scene = scenes[Math.min(sc, scenes.length - 1)];
+  const atEnd = i === last && sc >= scenes.length - 1;
+  const who = story.cast.find((c) => c.letter === scene.who)!;
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', damping: 30, stiffness: 260 }}>
@@ -50,11 +77,11 @@ export function OwnerFlow({ story }: { story: OwnerStory }) {
           </button>
           <button
             type="button"
-            onClick={() => (i === last ? (setI(0), setPlaying(true)) : setPlaying((p) => !p))}
+            onClick={() => (i === last && sc >= scenes.length - 1 ? (setI(0), setSc(0), setPlaying(true)) : setPlaying((p) => !p))}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-teal-800 active:scale-[0.97]"
           >
-            {i === last ? <RotateCcw className="size-4" aria-hidden /> : playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-            {i === last ? '처음부터' : playing ? '일시정지' : '자동 재생'}
+            {atEnd ? <RotateCcw className="size-4" aria-hidden /> : playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+            {atEnd ? '처음부터' : playing ? '일시정지' : '자동 재생'}
           </button>
           <button type="button" onClick={() => go(i + 1)} disabled={i === last} className={ctl} aria-label="다음 단계">
             <ChevronRight className="size-5" aria-hidden />
@@ -81,23 +108,23 @@ export function OwnerFlow({ story }: { story: OwnerStory }) {
       {/* 지금 일어난 일 */}
       <AnimatePresence mode="wait" initial={false}>
         <motion.section
-          key={s.key}
+          key={step.key}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
           className="mt-4 flex gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05),0_8px_24px_-16px_rgba(28,25,23,0.18)] ring-1 ring-stone-200/70"
           aria-live="polite"
         >
-          <Avatar letter={s.actor} size="lg" active />
+          <Avatar letter={step.actor} size="lg" active />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-teal-700">{i + 1}단계</p>
-            <h2 className="text-base font-bold tracking-tight text-pretty">{s.title}</h2>
-            <p className="mt-1 text-sm text-pretty text-stone-600">{s.owner}</p>
+            <h2 className="text-base font-bold tracking-tight text-pretty">{step.title}</h2>
+            <p className="mt-1 text-sm text-pretty text-stone-600">{step.owner}</p>
           </div>
         </motion.section>
       </AnimatePresence>
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="grid content-start gap-4">
           {/* 시간표 */}
           <section className={card} aria-label={`${story.storeName} 시간표`}>
@@ -127,19 +154,49 @@ export function OwnerFlow({ story }: { story: OwnerStory }) {
           </section>
         </div>
 
-        <div className="grid content-start gap-4">
+        {/* 손님 휴대폰: 사장님 화면과 같은 순간 */}
+        <aside className="lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="손님 휴대폰 화면">
+          <div className="mb-2 flex items-center justify-center gap-2 text-sm">
+            <Avatar letter={scene.who} active />
+            <p>
+              <b>{who.name}</b> <span className="text-stone-500">손님 휴대폰</span>
+            </p>
+          </div>
+          <CustomerPhone story={story} scene={scene} sceneKey={`${i}-${sc}`} now={step.now} />
+          <ol className="mt-3 flex justify-center gap-1.5" aria-label="손님 화면 장면">
+            {scenes.map((x, k) => (
+              <li key={k}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false);
+                    setSc(k);
+                  }}
+                  aria-label={`장면 ${k + 1}: ${SCENE_LABEL[x.kind]}`}
+                  aria-current={k === sc ? 'step' : undefined}
+                  className="flex h-8 items-center px-0.5"
+                >
+                  <span className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${k === sc ? 'w-6 bg-stone-800' : 'w-1.5 bg-stone-300'}`} />
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-1 text-center text-xs text-stone-500">{committed ? '손님이 누른 결과가 왼쪽 사장님 화면에 바로 반영돼요' : '손님이 화면을 누르는 중…'}</p>
+        </aside>
+
+        <div className="grid content-start gap-4 sm:grid-cols-2 lg:col-start-1">
           {/* 손님별 상태 */}
           <section className={`${card} p-4`} aria-label="손님">
             <h3 className="text-sm font-bold">손님</h3>
             <ul className="mt-3 grid gap-2.5">
               {story.cast.map((c) => {
-                const seen = story.steps.slice(0, i + 1).some((st) => st.actor === c.letter);
+                const seen = story.steps.slice(0, committed ? i + 1 : i).some((st) => st.actor === c.letter);
                 const b = s.blocks.find((x) => x.who === c.letter);
                 const ws = s.waits.filter((w) => w.who === c.letter);
                 const off = s.offers.find((o) => o.who === c.letter);
                 return (
                   <li key={c.letter} className={`flex items-start gap-2.5 transition-opacity duration-300 ${seen ? '' : 'opacity-35'}`}>
-                    <Avatar letter={c.letter} active={s.actor === c.letter} />
+                    <Avatar letter={c.letter} active={step.actor === c.letter} />
                     <div className="min-w-0 text-sm">
                       <p className="font-semibold">{c.name}</p>
                       <p className="text-xs text-pretty text-stone-500 tabular-nums">

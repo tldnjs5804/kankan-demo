@@ -143,7 +143,15 @@ await step('사장님 흐름 한눈에: A~E 연쇄(취소 → 2순위 D 이동 �
   await p.getByRole('link', { name: '흐름 한눈에' }).click();
   await p.waitForURL(/\/owner\/flow/);
   await p.getByText('A 손님 예약').first().waitFor();
+  // 손님 휴대폰: D가 C룸 15시를 예약(1순위)하면서 A룸 15시를 2순위로 거는 시트
+  await p.getByRole('button', { name: /^4단계/ }).click();
+  const phone = p.getByRole('complementary', { name: '손님 휴대폰 화면' });
+  await phone.getByText('도윤서').first().waitFor();
+  await phone.getByText('예약하고 대기 걸기').waitFor();
+  await phone.getByText('예약(1순위) 확정 + 2순위 대기').waitFor();
+  await p.getByRole('img', { name: /C룸 15:00, D 손님 예약/ }).waitFor();
   await p.getByRole('button', { name: /^6단계/ }).click();
+  await phone.getByText(/A룸 .*15:00~16:00 자리가 났어요/).waitFor();
   await p.getByRole('img', { name: /A룸 15:00, 공실, 2순위.*D 손님에게 자리 안내 문자/ }).waitFor();
   await p.getByRole('button', { name: '다음 단계' }).click();
   await p.getByRole('img', { name: /A룸 15:00, D 손님 예약/ }).waitFor();
