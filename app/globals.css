@@ -1,1 +1,30 @@
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+  word-break: keep-all;
+}
+:focus-visible {
+  outline: 2px solid var(--color-teal-600);
+  outline-offset: 2px;
+}
+/* 점선 테두리: 비어 있는 칸 */
+.ring-dashed {
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 1.5px dashed var(--color-sky-400);
+  outline-offset: -1.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

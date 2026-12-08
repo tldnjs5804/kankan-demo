@@ -1,0 +1,135 @@
+'use server';
+// 서버 액션: 폼 입력을 서비스 호출로 옮기고 결과를 ActionResult로 돌려준다.
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { clearVerifiedPhone, setVerifiedPhone, verifiedPhone } from '@/lib/session';
+import * as svc from '@/lib/service';
+import { DomainError, toResult, type ActionResult } from '@/lib/service/errors';
+
+type Prev = ActionResult | null;
+const str = (f: FormData, k: string) => String(f.get(k) ?? '');
+const num = (f: FormData, k: string) => (f.get(k) === null || f.get(k) === '' ? undefined : Number(f.get(k)));
+
+function run(fn: () => { message: string }): ActionResult {
+  const r = toResult(fn) as ActionResult;
+  revalidatePath('/', 'layout');
+  return r;
+}
+
+export async function bookAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() =>
+    svc.bookSlot(svc.db(), {
+      storeSlug: str(f, 'store'), resourceId: Number(str(f, 'resourceId')), startAt: Number(str(f, 'startAt')),
+      hours: num(f, 'hours'), menu: str(f, 'menu') || null, partySize: num(f, 'partySize') ?? null,
+      name: str(f, 'name'), phone: str(f, 'phone'), code: str(f, 'code'),
+    }),
+  );
+}
+
+export async function timedealAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() =>
+    svc.bookTimedeal(svc.db(), {
+      vacancyId: Number(str(f, 'vacancyId')), hours: num(f, 'hours'), menu: str(f, 'menu') || null,
+      partySize: num(f, 'partySize') ?? null, name: str(f, 'name'), phone: str(f, 'phone'), code: str(f, 'code'),
+    }),
+  );
+}
+
+export async function waitlistAction(_: Prev, f: FormData): Promise<ActionResult> {
+  const rank2 = str(f, 'rank2');
+  return run(() =>
+    svc.registerWaitlist(svc.db(), {
+      storeSlug: str(f, 'store'), name: str(f, 'name'), phone: str(f, 'phone'), code: str(f, 'code'),
+      consent: f.get('consent') === 'on', hours: num(f, 'hours'), menu: str(f, 'menu') || null, partySize: num(f, 'partySize') ?? null,
+      rank1: { resourceId: Number(str(f, 'rank1Resource')), startAt: Number(str(f, 'rank1Start')) },
+      rank2: rank2 ? { resourceId: Number(rank2.split(':')[0]), startAt: Number(rank2.split(':')[1]) } : null,
+      sourceReservationId: num(f, 'sourceReservationId') ?? null,
+    }),
+  );
+}
+
+/** 내 예약 조회: 인증번호 확인 후 쿠키 발급 */
+export async function verifyPhoneAction(_: Prev, f: FormData): Promise<ActionResult> {
+  let phone: string;
+  try {
+    svc.verifyCode(str(f, 'code'));
+    phone = svc.requirePhone(str(f, 'phone'));
+  } catch (e) {
+    return { ok: false, message: e instanceof DomainError ? e.message : '확인하지 못했어요.' };
+  }
+  await setVerifiedPhone(phone);
+  const next = str(f, 'next');
+  redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+}
+
+export async function logoutAction(f: FormData) {
+  await clearVerifiedPhone();
+  const next = str(f, 'next');
+  redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+}
+
+async function withPhone(fn: (phone: string) => { message: string }): Promise<ActionResult> {
+  const phone = await verifiedPhone();
+  if (!phone) return { ok: false, message: '전화번호 인증이 필요해요.' };
+  return run(() => fn(phone));
+}
+
+export async function cancelReservationAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return withPhone((phone) => svc.cancelByCustomer(svc.db(), { phone, reservationId: Number(str(f, 'reservationId')) }));
+}
+
+export async function cancelWaitlistAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return withPhone((phone) => svc.cancelWaitlistGroup(svc.db(), { phone, groupId: Number(str(f, 'groupId')) }));
+}
+
+export async function acceptOfferAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.acceptOffer(svc.db(), str(f, 'token')));
+}
+export async function declineOfferAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.declineOffer(svc.db(), str(f, 'token')));
+}
+export async function reconfirmAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.respondReconfirm(svc.db(), str(f, 'token'), str(f, 'answer') === 'YES' ? 'YES' : 'NO'));
+}
+export async function checkinAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.checkinWithQr(svc.db(), { qrToken: str(f, 'token'), phone: str(f, 'phone'), code: str(f, 'code') }));
+}
+
+// ── 사장님 ──
+export async function ownerCheckinAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.ownerCheckin(svc.db(), Number(str(f, 'reservationId'))));
+}
+export async function ownerRevokeNoShowAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.ownerRevokeNoShow(svc.db(), Number(str(f, 'reservationId'))));
+}
+export async function ownerDiscountAction(_: Prev, f: FormData): Promise<ActionResult> {
+  return run(() => svc.ownerToggleDiscount(svc.db(), Number(str(f, 'reservationId'))));
+}
+export async function settingsAction(_: Prev, f: FormData): Promise<ActionResult> {
+  const patch: Record<string, unknown> = {};
+  for (const [k, v] of f.entries()) if (k !== 'store' && !k.startsWith('$')) patch[k] = v;
+  // 체크박스는 꺼지면 전송되지 않는다
+  for (const k of ['reconfirmEnabled', 'pullEnabled']) patch[k] = f.get(k) === 'on';
+  return run(() => svc.updateSettings(svc.db(), str(f, 'store'), patch));
+}
+
+// ── 데모 ──
+export async function clockAction(f: FormData) {
+  const d = svc.db();
+  const op = str(f, 'op');
+  if (op === 'next') svc.jumpToNextEvent(d);
+  else if (op === 'freeze') svc.setFrozen(d, true);
+  else if (op === 'play') svc.setFrozen(d, false);
+  else {
+    const minutes = Number(op);
+    if (Number.isFinite(minutes) && minutes > 0 && minutes <= 24 * 60) svc.advanceClock(d, minutes * 60_000);
+  }
+  revalidatePath('/', 'layout');
+}
+
+export async function resetAction() {
+  svc.seed(svc.db());
+  await clearVerifiedPhone();
+  revalidatePath('/', 'layout');
+  redirect('/demo');
+}

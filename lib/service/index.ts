@@ -15,4 +15,4 @@ export * from './runner';
 export * from './clock';
 export * from './errors';
 export { seed, SEED_PHONES } from './seed';
-export { getStores, getStoreBySlug, getStoreById, getResources, type Store, type Resource } from './repo';
+export { getStores, getStoreBySlug, getCustomerByPhone, getStoreById, getResources, type Store, type Resource } from './repo';

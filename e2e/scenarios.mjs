@@ -1,0 +1,132 @@
+// 브라우저 E2E: README 시나리오를 실제 화면으로 재현하고 두 화면 크기로 스크린샷을 남긴다.
+// 사용: 서버를 띄운 뒤 `BASE=http://localhost:3000 npm run e2e` (DB가 시드로 초기화된다)
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const BASE = process.env.BASE ?? 'http://localhost:3000';
+const OUT = process.env.SHOTS ?? 'e2e/shots';
+fs.mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch();
+const fresh = async (viewport = { width: 390, height: 844 }) => (await browser.newContext({ viewport })).newPage();
+const results = [];
+async function step(name, fn) {
+  try {
+    await fn();
+    results.push(['PASS', name]);
+  } catch (e) {
+    results.push(['FAIL', name, e.message.split('\n')[0]]);
+  }
+}
+const reset = async (page) => {
+  await page.goto(`${BASE}/demo`);
+  await page.getByRole('button', { name: '시드 상태로 초기화' }).click();
+  await page.waitForURL(`${BASE}/demo`);
+  await page.getByText('12:00:00').first().waitFor();
+};
+const verify = async (page, phone, name) => {
+  if (name) await page.getByLabel('이름').fill(name);
+  await page.getByLabel('휴대폰 번호').fill(phone);
+  await page.getByLabel('인증번호').fill('123456');
+};
+const inboxLink = async (page, who) => {
+  await page.goto(`${BASE}/demo`);
+  const card = page.locator('#inbox li', { hasText: who }).first();
+  await card.waitFor();
+  return card.getByRole('link', { name: '링크 열기 →' }).getAttribute('href');
+};
+
+await step('시나리오 1: 마감 칸 1순위 대기 → 김민수 취소 → 문자 링크로 변경 확정', async () => {
+  const admin = await fresh({ width: 1440, height: 900 });
+  await reset(admin);
+
+  const guest = await fresh();
+  await guest.goto(`${BASE}/s/practice`);
+  await guest.screenshot({ path: `${OUT}/customer-grid-390.png`, fullPage: true });
+  await guest.getByRole('link', { name: 'A룸 14:00 마감 · 대기' }).click();
+  await guest.waitForURL(/\/waitlist/);
+  await verify(guest, '010-9999-0000', '테스트');
+  await guest.getByRole('checkbox').check();
+  await guest.screenshot({ path: `${OUT}/waitlist-390.png`, fullPage: true });
+  await guest.getByRole('button', { name: '대기 등록' }).click();
+  await guest.getByText(/대기.*등록/).first().waitFor();
+
+  const minsu = await fresh();
+  await minsu.goto(`${BASE}/s/practice/me`);
+  await verify(minsu, '01011112222');
+  await minsu.getByRole('button', { name: '확인' }).click();
+  const item = minsu.locator('li', { hasText: '14:00' }).filter({ hasText: 'A룸' }).first();
+  await item.getByRole('button', { name: '예약 취소' }).click();
+  await minsu.getByText(/취소/).first().waitFor();
+
+  const href = await inboxLink(admin, '테스트');
+  assert.match(href, /^\/offer\//);
+  await admin.screenshot({ path: `${OUT}/demo-inbox-1440.png`, fullPage: true });
+
+  await guest.goto(`${BASE}${href}`);
+  await guest.screenshot({ path: `${OUT}/offer-390.png`, fullPage: true });
+  await guest.getByRole('button', { name: '변경 확정' }).click();
+  await guest.getByRole('link', { name: '내 예약 보기' }).first().waitFor();
+  await guest.goto(`${BASE}${href}`);
+  await guest.getByText('확정된 제안이에요').waitFor();
+});
+
+await step('시나리오 3·4: 14:00까지 진행 → 박서연 재확인 무응답 취소, 강하늘 노쇼, 노쇼 판정 취소', async () => {
+  const admin = await fresh({ width: 1440, height: 900 });
+  await reset(admin);
+  await admin.locator('main').getByRole('button', { name: '+1시간' }).click();
+  await admin.getByText('13:00:00').first().waitFor();
+  await admin.locator('main').getByRole('button', { name: '+1시간' }).click();
+  await admin.getByText('14:00:00').first().waitFor();
+
+  await admin.goto(`${BASE}/owner?store=practice`);
+  const row = admin.locator('table tr', { hasText: '강하늘' }).filter({ hasText: '13:00' });
+  await row.getByText('노쇼', { exact: true }).waitFor();
+  await admin.getByText('재확인 무응답').first().waitFor();
+  await admin.screenshot({ path: `${OUT}/owner-practice-1440.png`, fullPage: true });
+
+  await row.getByRole('button', { name: '노쇼 판정 취소' }).click();
+  await row.getByText('노쇼 취소됨').waitFor();
+});
+
+await step('시나리오 5: 못 채운 공실은 타임딜로 노출', async () => {
+  const p = await fresh();
+  await p.goto(`${BASE}/s/practice/deals`);
+  await p.screenshot({ path: `${OUT}/deals-390.png`, fullPage: true });
+  assert.ok((await p.getByRole('button').count()) > 0, '타임딜 예약 버튼이 없음');
+});
+
+await step('업종별 사장님 화면(미용실·식당) + 설정 저장', async () => {
+  const p = await fresh({ width: 1440, height: 900 });
+  for (const s of ['salon', 'bistro']) {
+    await p.goto(`${BASE}/owner?store=${s}`);
+    await p.getByText(/타임라인/).waitFor();
+    await p.screenshot({ path: `${OUT}/owner-${s}-1440.png`, fullPage: true });
+  }
+  await p.goto(`${BASE}/owner/settings?store=bistro`);
+  await p.getByLabel('당김 할인율 (%)').fill('7');
+  await p.getByRole('button', { name: '저장' }).click();
+  await p.waitForTimeout(800);
+  await p.reload();
+  assert.equal(await p.getByLabel('당김 할인율 (%)').inputValue(), '7');
+  const m = await fresh();
+  await m.goto(`${BASE}/owner?store=salon`);
+  await m.screenshot({ path: `${OUT}/owner-salon-390.png`, fullPage: true });
+});
+
+await step('QR 체크인: 매장 QR → 체크인 화면 → 허용 시간 밖이면 거부', async () => {
+  const admin = await fresh();
+  await reset(admin);
+  await admin.goto(`${BASE}/store/1/qr`);
+  await admin.screenshot({ path: `${OUT}/qr-390.png`, fullPage: true });
+  await admin.getByRole('link', { name: /스캔한 것처럼/ }).click();
+  await admin.waitForURL(/\/checkin/);
+  await verify(admin, '01066667777');
+  await admin.getByRole('button', { name: '체크인' }).click();
+  await admin.getByRole('alert').first().waitFor();
+});
+
+await browser.close();
+for (const r of results) console.log(r.join(' | '));
+process.exit(results.some((r) => r[0] === 'FAIL') ? 1 : 0);
