@@ -18,12 +18,25 @@ function run(fn: () => { message: string }): ActionResult {
   return r;
 }
 
+/** "리소스ID:시작시각" 형식의 칸 값을 읽는다. 비어 있으면 null. */
+const target = (v: string) => {
+  if (!v) return null;
+  const [r, t] = v.split(':').map(Number);
+  return Number.isFinite(r) && Number.isFinite(t) ? { resourceId: r, startAt: t } : null;
+};
+
 export async function bookAction(_: Prev, f: FormData): Promise<ActionResult> {
+  const rank1 = target(str(f, 'rank1'));
+  const waitlist = f.get('withWait') === 'on'
+    ? (rank1 ? { consent: f.get('consent') === 'on', rank1, rank2: target(str(f, 'rank2')) } : undefined)
+    : null;
+  if (waitlist === undefined) return { ok: false, message: '대기할 1순위 칸을 골라 주세요.' };
   return run(() =>
-    svc.bookSlot(svc.db(), {
+    svc.bookWithWaitlist(svc.db(), {
       storeSlug: str(f, 'store'), resourceId: Number(str(f, 'resourceId')), startAt: Number(str(f, 'startAt')),
       hours: num(f, 'hours'), menu: str(f, 'menu') || null, partySize: num(f, 'partySize') ?? null,
       name: str(f, 'name'), phone: str(f, 'phone'), code: str(f, 'code'),
+      waitlist,
     }),
   );
 }
@@ -44,7 +57,7 @@ export async function waitlistAction(_: Prev, f: FormData): Promise<ActionResult
       storeSlug: str(f, 'store'), name: str(f, 'name'), phone: str(f, 'phone'), code: str(f, 'code'),
       consent: f.get('consent') === 'on', hours: num(f, 'hours'), menu: str(f, 'menu') || null, partySize: num(f, 'partySize') ?? null,
       rank1: { resourceId: Number(str(f, 'rank1Resource')), startAt: Number(str(f, 'rank1Start')) },
-      rank2: rank2 ? { resourceId: Number(rank2.split(':')[0]), startAt: Number(rank2.split(':')[1]) } : null,
+      rank2: target(rank2),
       sourceReservationId: num(f, 'sourceReservationId') ?? null,
     }),
   );

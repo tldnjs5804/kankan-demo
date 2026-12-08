@@ -1,32 +1,50 @@
 // 고객 사이트 공용 조각: 매장 헤더·탭, 인증 입력, 업종별 이용 입력(시간/시술/인원)
+import { CalendarDays, Clock3, Flame, Mic2, Scissors, UserRound, UtensilsCrossed } from 'lucide-react';
 import Link from 'next/link';
 import type { Store } from '@/lib/service';
 import { Field, inputCls } from './ui';
 
+const VERTICAL_ICON = { practice: Mic2, salon: Scissors, restaurant: UtensilsCrossed } as const;
+
 export function StoreHeader({ store, active }: { store: Store; active: 'book' | 'deals' | 'me' }) {
-  const tab = (key: typeof active, href: string, label: string) => (
+  const Icon = VERTICAL_ICON[store.vertical.key as keyof typeof VERTICAL_ICON] ?? Mic2;
+  const tab = (key: typeof active, href: string, label: string, TabIcon: typeof Mic2) => (
     <Link
       href={href}
       aria-current={active === key ? 'page' : undefined}
-      className={`flex min-h-10 flex-1 items-center justify-center border-b-2 text-sm font-semibold ${
-        active === key ? 'border-teal-700 text-teal-800' : 'border-transparent text-stone-500 hover:text-stone-800'
+      className={`relative flex min-h-11 flex-1 items-center justify-center gap-1.5 text-sm font-semibold transition-colors duration-150 ${
+        active === key ? 'text-stone-900' : 'text-stone-400 hover:text-stone-700'
       }`}
     >
+      <TabIcon className="size-4" aria-hidden />
       {label}
+      {active === key && <span className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-teal-600" aria-hidden />}
     </Link>
   );
   return (
-    <header className="bg-white">
-      <div className="mx-auto max-w-lg px-4 pt-4">
-        <p className="text-xs font-semibold text-stone-500">{store.vertical.label}</p>
-        <h1 className="text-lg font-bold tracking-tight">{store.name}</h1>
-      </div>
-      <nav className="mx-auto mt-2 flex max-w-lg border-b border-stone-200 px-2">
-        {tab('book', `/s/${store.slug}`, '예약')}
-        {tab('deals', `/s/${store.slug}/deals`, '타임딜')}
-        {tab('me', `/s/${store.slug}/me`, '내 예약')}
+    <>
+      <header className="bg-white">
+        <div className="mx-auto flex max-w-lg items-center gap-3 px-4 pt-5 pb-3">
+          <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-teal-600 to-teal-800 text-white shadow-[0_6px_16px_-8px_rgba(15,118,110,0.8)]">
+            <Icon className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-bold tracking-tight">{store.name}</h1>
+            <p className="flex items-center gap-1 text-xs text-stone-500">
+              <Clock3 className="size-3" aria-hidden />
+              {store.vertical.label} · 영업 {store.openHour}:00–{store.closeHour}:00
+            </p>
+          </div>
+        </div>
+      </header>
+      <nav className="sticky top-0 z-20 sm:top-10 border-b border-stone-200/80 bg-white/85 backdrop-blur-md" aria-label="고객 메뉴">
+        <div className="mx-auto flex max-w-lg px-2">
+          {tab('book', `/s/${store.slug}`, '예약', CalendarDays)}
+          {tab('deals', `/s/${store.slug}/deals`, '타임딜', Flame)}
+          {tab('me', `/s/${store.slug}/me`, '내 예약', UserRound)}
+        </div>
       </nav>
-    </header>
+    </>
   );
 }
 

@@ -170,18 +170,26 @@ export function ownerDashboard(db: Db, store: Store, now: Ms) {
   const dow = (new Date(day + 9 * HOUR).getUTCDay() + 6) % 7;
   const weekStart = day - dow * DAY;
   const roots = db.prepare(
-    `SELECT root_id root, MAX(CASE WHEN status = 'FILLED' THEN 1 ELSE 0 END) filled, SUM(filled_minutes) minutes
-     FROM vacancy WHERE store_id = ? AND root_id IN (SELECT id FROM vacancy WHERE store_id = ? AND parent_id IS NULL AND created_at >= ?)
-     GROUP BY root_id`,
-  ).all(store.id, store.id, weekStart) as { root: number; filled: number; minutes: number }[];
+    `SELECT v.root_id root, MAX(CASE WHEN v.status = 'FILLED' THEN 1 ELSE 0 END) filled, SUM(v.filled_minutes) minutes, r.created_at createdAt
+     FROM vacancy v JOIN vacancy r ON r.id = v.root_id
+     WHERE v.store_id = ? AND r.store_id = ? AND r.parent_id IS NULL AND r.created_at >= ?
+     GROUP BY v.root_id`,
+  ).all(store.id, store.id, weekStart) as { root: number; filled: number; minutes: number; createdAt: number }[];
   const stats = {
     vacancies: roots.length,
     filled: roots.filter((r) => r.filled).length,
     recoveredHours: Math.round((roots.reduce((s, r) => s + (r.minutes ?? 0), 0) / 60) * 10) / 10,
   };
+  // 요일별(월~일) 공실 발생과 그중 다시 채운 건수. 오늘 이후 요일은 null(아직 오지 않음)
+  const week = ['월', '화', '수', '목', '금', '토', '일'].map((label, i) => {
+    const from = weekStart + i * DAY;
+    const inDay = roots.filter((r) => r.createdAt >= from && r.createdAt < from + DAY);
+    const future = from > day;
+    return { label, vacancies: future ? null : inDay.length, filled: future ? null : inDay.filter((r) => r.filled).length, today: from === day };
+  });
 
   const log = db.prepare('SELECT at, kind, text FROM event_log WHERE store_id = ? ORDER BY id DESC LIMIT 30').all(store.id) as { at: number; kind: string; text: string }[];
-  return { resources, timeline, openVacancies, pendingOffers, discountTargets, noShowCustomers, stats, log, day };
+  return { resources, timeline, openVacancies, pendingOffers, discountTargets, noShowCustomers, stats, week, log, day };
 }
 
 export function demoPanel(db: Db) {

@@ -1,7 +1,9 @@
+import { CalendarCheck2, CalendarX2, Clock3 } from 'lucide-react';
 import Link from 'next/link';
 import { ownerCheckinAction, ownerDiscountAction, ownerRevokeNoShowAction } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/ActionForm';
 import { AutoRefresh } from '@/components/AutoRefresh';
+import { WeekChart } from '@/components/WeekChart';
 import { Badge, Empty, SectionTitle, TONE, statusTone } from '@/components/ui';
 import { HOUR } from '@/lib/engine';
 import { REASON_LABEL, STAGE_LABEL, customerLabel, fmtDate, fmtDateTime, fmtEnd, fmtTime } from '@/lib/format';
@@ -16,6 +18,7 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
   const store = (slug && getStoreBySlug(d, slug)) || stores[0];
   const v = store.vertical;
   const dash = ownerDashboard(d, store, now);
+  const fillRate = dash.stats.vacancies ? Math.round((dash.stats.filled / dash.stats.vacancies) * 100) : 0;
   const dayStart = dash.day + v.openHour * HOUR;
   const span = (v.closeHour - v.openHour) * HOUR;
   const pos = (t: number) => Math.min(100, Math.max(0, ((t - dayStart) / span) * 100));
@@ -49,17 +52,33 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
         </nav>
       </header>
 
-      <section className="mt-5 grid grid-cols-3 gap-3" aria-label="이번 주 요약">
-        {[
-          ['이번 주 공실', `${dash.stats.vacancies}건`],
-          ['다시 채운 공실', `${dash.stats.filled}건`],
-          ['회수한 시간', `${dash.stats.recoveredHours}시간`],
-        ].map(([k, val]) => (
-          <div key={k} className="rounded-xl border border-stone-200 bg-white px-4 py-3">
-            <p className="text-xs text-stone-500">{k}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight">{val}</p>
-          </div>
-        ))}
+      <section className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" aria-label="이번 주 요약">
+        <div className="grid grid-cols-3 gap-3 lg:grid-cols-1">
+          {(
+            [
+              [CalendarX2, '이번 주 공실', `${dash.stats.vacancies}`, '건', 'text-orange-600 bg-orange-50'],
+              [CalendarCheck2, '다시 채운 공실', `${dash.stats.filled}`, `건 · ${fillRate}%`, 'text-teal-700 bg-teal-50'],
+              [Clock3, '회수한 시간', `${dash.stats.recoveredHours}`, '시간', 'text-stone-700 bg-stone-100'],
+            ] as const
+          ).map(([Icon, k, val, unit, tone]) => (
+            <div key={k} className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-stone-200/70 lg:flex-row lg:items-center lg:gap-4">
+              <span className={`grid size-9 place-items-center rounded-xl ${tone}`}>
+                <Icon className="size-[18px]" aria-hidden />
+              </span>
+              <div>
+                <p className="text-xs text-stone-500">{k}</p>
+                <p className="text-2xl font-bold tracking-tight tabular-nums">
+                  {val}
+                  <span className="ml-0.5 text-xs font-medium text-stone-500">{unit}</span>
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-stone-200/70">
+          <h2 className="text-sm font-bold tracking-tight">요일별 공실과 회복</h2>
+          <WeekChart data={dash.week} />
+        </div>
       </section>
 
       <section className="mt-6">
@@ -195,7 +214,7 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
                   <span className="text-stone-600">
                     {r.resourceName} {fmtTime(r.startAt)}~{fmtEnd(r.endAt)}
                   </span>
-                  <ActionForm action={ownerDiscountAction} className="ml-auto flex items-center gap-2" compact>
+                  <ActionForm action={ownerDiscountAction} className="ml-auto flex items-center gap-2" compact toast>
                     <input type="hidden" name="reservationId" value={r.id} />
                     {r.discountApplied && <Badge tone="checked">적용 완료</Badge>}
                     <Submit variant="ghost">{r.discountApplied ? '되돌리기' : '적용 완료 체크'}</Submit>
@@ -261,13 +280,13 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="px-3 py-2 text-right">
                       {r.status === 'CONFIRMED' && (
-                        <ActionForm action={ownerCheckinAction} compact>
+                        <ActionForm action={ownerCheckinAction} compact toast>
                           <input type="hidden" name="reservationId" value={r.id} />
                           <Submit variant="ghost">수동 체크인</Submit>
                         </ActionForm>
                       )}
                       {r.status === 'NO_SHOW' && (
-                        <ActionForm action={ownerRevokeNoShowAction} compact>
+                        <ActionForm action={ownerRevokeNoShowAction} compact toast>
                           <input type="hidden" name="reservationId" value={r.id} />
                           <Submit variant="ghost">노쇼 판정 취소</Submit>
                         </ActionForm>

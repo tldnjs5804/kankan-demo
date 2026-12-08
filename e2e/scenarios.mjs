@@ -44,13 +44,16 @@ await step('시나리오 1: 마감 칸 1순위 대기 → 김민수 취소 → �
   const guest = await fresh();
   await guest.goto(`${BASE}/s/practice`);
   await guest.screenshot({ path: `${OUT}/customer-grid-390.png`, fullPage: true });
-  await guest.getByRole('link', { name: 'A룸 14:00 마감 · 대기' }).click();
-  await guest.waitForURL(/\/waitlist/);
-  await verify(guest, '010-9999-0000', '테스트');
-  await guest.getByRole('checkbox').check();
-  await guest.screenshot({ path: `${OUT}/waitlist-390.png`, fullPage: true });
-  await guest.getByRole('button', { name: '대기 등록' }).click();
-  await guest.getByText(/대기.*등록/).first().waitFor();
+  await guest.getByRole('button', { name: 'A룸 14:00 마감 · 대기 가능' }).click();
+  const sheet = guest.getByRole('dialog');
+  await sheet.waitFor();
+  // 마감 칸만 고르면 1순위 대기만: 2순위 선택이 없다
+  assert.equal(await sheet.locator('select[name="rank2"]').count(), 0, '대기 단독인데 2순위 선택이 보임');
+  await verify(sheet, '010-9999-0000', '테스트');
+  await sheet.getByRole('checkbox').check();
+  await guest.screenshot({ path: `${OUT}/waitlist-390.png` });
+  await sheet.getByRole('button', { name: '1순위 대기 등록' }).click();
+  await sheet.getByText(/대기 등록/).first().waitFor();
 
   const minsu = await fresh();
   await minsu.goto(`${BASE}/s/practice/me`);
@@ -58,7 +61,7 @@ await step('시나리오 1: 마감 칸 1순위 대기 → 김민수 취소 → �
   await minsu.getByRole('button', { name: '확인' }).click();
   const item = minsu.locator('li', { hasText: '14:00' }).filter({ hasText: 'A룸' }).first();
   await item.getByRole('button', { name: '예약 취소' }).click();
-  await minsu.getByText(/취소/).first().waitFor();
+  await item.getByText('취소됨').waitFor();
 
   const href = await inboxLink(admin, '테스트');
   assert.match(href, /^\/offer\//);
@@ -70,6 +73,42 @@ await step('시나리오 1: 마감 칸 1순위 대기 → 김민수 취소 → �
   await guest.getByRole('link', { name: '내 예약 보기' }).first().waitFor();
   await guest.goto(`${BASE}${href}`);
   await guest.getByText('확정된 제안이에요').waitFor();
+});
+
+await step('빈 칸 예약 + 1·2순위 대기를 한 번에 → 1순위 자리가 나면 옮겨 가고 원래 예약은 풀린다', async () => {
+  const admin = await fresh({ width: 1440, height: 900 });
+  await reset(admin);
+  const guest = await fresh();
+  await guest.goto(`${BASE}/s/practice`);
+  await guest.getByRole('button', { name: 'A룸 13:00 예약 가능' }).click();
+  const sheet = guest.getByRole('dialog');
+  await verify(sheet, '010-7777-1234', '동시고객');
+  await sheet.getByRole('switch').click();
+  await sheet.locator('select[name="rank1"]').selectOption({ label: 'C룸 14:00' });
+  await sheet.locator('select[name="rank2"]').selectOption({ label: 'A룸 14:00' });
+  await sheet.getByRole('checkbox').check();
+  await guest.screenshot({ path: `${OUT}/book-with-wait-390.png` });
+  await sheet.getByRole('button', { name: '예약하고 대기 걸기' }).click();
+  await sheet.getByText(/1·2순위 대기도 걸어 두었어요/).waitFor();
+
+  // 홍길동이 C룸 14시를 취소 → 1순위 제안 → 확정
+  const g = await fresh();
+  await g.goto(`${BASE}/s/practice/me`);
+  await verify(g, '01044445555');
+  await g.getByRole('button', { name: '확인' }).click();
+  const cRes = g.locator('li', { hasText: 'C룸' }).filter({ hasText: '14:00' }).first();
+  await cRes.getByRole('button', { name: '예약 취소' }).click();
+  await cRes.getByText('취소됨').waitFor();
+  const href = await inboxLink(admin, '동시고객');
+  await guest.goto(`${BASE}${href}`);
+  await guest.getByRole('button', { name: '변경 확정' }).click();
+  await guest.getByRole('link', { name: '내 예약 보기' }).first().click();
+  await guest.waitForURL(/\/me/);
+  await verify(guest, '01077771234');
+  await guest.getByRole('button', { name: '확인' }).click();
+  await guest.getByText(/C룸 · .*14:00/).first().waitFor();
+  await guest.locator('li', { hasText: 'A룸' }).filter({ hasText: '13:00' }).getByText('변경됨').waitFor();
+  await guest.screenshot({ path: `${OUT}/me-after-move-390.png`, fullPage: true });
 });
 
 await step('시나리오 3·4: 14:00까지 진행 → 박서연 재확인 무응답 취소, 강하늘 노쇼, 노쇼 판정 취소', async () => {

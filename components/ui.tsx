@@ -33,7 +33,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export const inputCls =
-  'block w-full min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-[15px] text-stone-900 placeholder:text-stone-400 focus:border-teal-600';
+  'block w-full min-h-12 rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 text-[15px] text-stone-900 transition-[border-color,background-color] duration-150 placeholder:text-stone-400 focus:border-teal-600 focus:bg-white';
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
@@ -50,8 +50,12 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export const btn = (variant: 'primary' | 'secondary' | 'ghost' | 'danger' = 'primary') =>
   ({
-    primary: 'inline-flex min-h-11 items-center justify-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60',
-    secondary: 'inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-100 disabled:opacity-60',
-    ghost: 'inline-flex min-h-9 items-center justify-center rounded-md px-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-200/70 disabled:opacity-60',
-    danger: 'inline-flex min-h-11 items-center justify-center rounded-lg border border-rose-300 bg-white px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60',
+    primary: `${PRESS} min-h-12 rounded-xl bg-teal-700 px-5 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(15,118,110,0.3),0_4px_12px_-4px_rgba(15,118,110,0.45)] hover:bg-teal-800`,
+    secondary: `${PRESS} min-h-11 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-800 shadow-xs hover:bg-stone-50`,
+    ghost: `${PRESS} min-h-9 rounded-lg px-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-200/70`,
+    danger: `${PRESS} min-h-11 rounded-xl border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50`,
   })[variant];
+
+/** 버튼 공통: 눌림 피드백은 transform만, 전환 속성은 명시 */
+const PRESS =
+  'inline-flex items-center justify-center transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60';
