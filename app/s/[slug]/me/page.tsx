@@ -129,15 +129,21 @@ export default async function MePage({ params }: { params: Promise<{ slug: strin
                 return (
                   <li key={g[0].groupId} className={`${card} flex items-start justify-between gap-2 p-4`}>
                     <div className="grid gap-1 text-sm">
+                      {src && !g.some((w) => w.rank === 1) && (
+                        <p className="flex items-center gap-2 tabular-nums text-stone-500">
+                          <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-bold text-teal-800">1순위</span>
+                          {src.resourceName} {fmtRange(src.startAt, src.endAt)} · 지금 예약
+                        </p>
+                      )}
                       {g.map((w) => (
                         <p key={w.id} className="flex items-center gap-2 tabular-nums">
-                          <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${w.rank === 1 ? 'bg-teal-50 text-teal-800' : 'bg-stone-100 text-stone-600'}`}>{w.rank}순위</span>
+                          <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${w.rank === 1 ? 'bg-teal-50 text-teal-800' : 'bg-orange-50 text-orange-800'}`}>{w.rank}순위</span>
                           {w.resourceName} {fmtRange(w.startAt, w.endAt)}
                         </p>
                       ))}
                       {g[0].sourceReservationId && (
                         <p className="mt-1 text-xs text-stone-500">
-                          자리가 나면 {src ? `${src.resourceName} ${fmtTime(src.startAt)} 예약에서` : '기존 예약에서'} 옮겨요
+                          2순위 자리가 나면 {src ? `${src.resourceName} ${fmtTime(src.startAt)} 예약에서` : '기존 예약에서'} 옮기고, 지금 예약은 풀려요
                         </p>
                       )}
                     </div>

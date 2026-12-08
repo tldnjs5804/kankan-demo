@@ -1,6 +1,6 @@
 'use client';
 // 고객 예약 보드: 자원별 시간 칩을 한눈에 보여 주고, 칩을 누르면 바텀시트에서 예약(빈 칸) 또는 대기(마감 칸)를 받는다.
-// 빈 칸 예약 시트에서는 마감 칸 1·2순위 대기를 함께 걸 수 있고, 마감 칸만 고르면 1순위 대기만 걸 수 있다.
+// 빈 칸을 예약하면 그 예약이 1순위이고 함께 거는 대기는 2순위 한 칸뿐이다. 마감 칸만 고르면 1순위 대기만 걸 수 있다.
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Bell, CalendarCheck2, Flame, Info, Minus, Plus, Sparkles, Timer, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -32,7 +32,7 @@ type Props = {
   offerMinutes: number;
   defaultPhone: string | null;
   /** 내 예약에서 "다른 시간으로 변경 대기"로 들어온 경우 */
-  change: { id: number } | null;
+  change: { id: number; label: string } | null;
 };
 type Sel = { ri: number; ci: number; mode: 'book' | 'wait' };
 
@@ -264,7 +264,7 @@ function BookPanel({ row, ci, vertical, closeAt, slug, defaultPhone, offerMinute
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">더 원하는 시간에 대기 걸기 <span className="font-normal text-stone-500">(선택)</span></span>
               <span className="block text-xs text-pretty text-stone-500">
-                {opts.length ? '마감된 칸에 1·2순위로 대기하고, 자리가 나면 그쪽으로 옮겨요.' : '이 날은 마감된 칸이 없어 대기를 걸 수 없어요.'}
+                {opts.length ? '지금 예약이 1순위, 더 원하는 마감 칸을 2순위로 걸어 둬요.' : '이 날은 마감된 칸이 없어 대기를 걸 수 없어요.'}
               </span>
             </span>
             <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200 ${withWait ? 'bg-teal-600' : 'bg-stone-300'}`} aria-hidden>
@@ -281,8 +281,18 @@ function BookPanel({ row, ci, vertical, closeAt, slug, defaultPhone, offerMinute
               >
                 <div className="grid gap-3 px-4 pb-4">
                   <input type="hidden" name="withWait" value="on" />
-                  <RankSelects options={opts} />
-                  <WaitNotes offerMinutes={offerMinutes} moving />
+                  <RankLadder
+                    rank1={`${row.resource.name} ${fmtTime(cell.startAt)}–${fmtEnd(end)} · 지금 예약`}
+                    rank2={
+                      <select name="rank2" required aria-label="2순위로 기다릴 시간" className={`${inputCls} w-full`} defaultValue="">
+                        <option value="" disabled>마감 칸 선택</option>
+                        {opts.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                    }
+                  />
+                  <WaitNotes offerMinutes={offerMinutes} />
                   <Consent />
                 </div>
               </motion.div>
@@ -310,7 +320,7 @@ function WaitPanel({ row, ci, vertical, closeAt, slug, defaultPhone, offerMinute
       <SheetHeader
         Icon={Bell}
         tone="stone"
-        eyebrow={change ? '변경 대기 · 1순위' : '1순위 대기'}
+        eyebrow={change ? '변경 대기 · 2순위' : '1순위 대기'}
         title={row.resource.name}
         sub={
           <>
@@ -332,19 +342,12 @@ function WaitPanel({ row, ci, vertical, closeAt, slug, defaultPhone, offerMinute
         <UsagePicker vertical={vertical} maxHours={maxHours} capacity={row.resource.capacity} onHours={setHours} />
         {change ? (
           <div className="grid gap-3">
-            <Field label="2순위 (선택)">
-              <select name="rank2" className={inputCls} defaultValue="">
-                <option value="">선택 안 함</option>
-                {opts.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </Field>
-            <WaitNotes offerMinutes={offerMinutes} moving />
+            <RankLadder rank1={`${change.label} · 지금 예약`} rank2={<span className="font-semibold">{row.resource.name} {fmtTime(cell.startAt)}–{fmtEnd(end)}</span>} />
+            <WaitNotes offerMinutes={offerMinutes} />
           </div>
         ) : (
           <p className="text-xs text-pretty text-stone-500">
-            2순위까지 걸고 싶다면 빈 시간을 먼저 예약하면서 &lsquo;더 원하는 시간에 대기 걸기&rsquo;를 켜 주세요.
+            마감 칸만 기다릴 때는 1순위 한 칸만 걸 수 있어요. 2순위까지 쓰려면 빈 시간을 먼저 예약하면서 &lsquo;더 원하는 시간에 대기 걸기&rsquo;를 켜 주세요.
           </p>
         )}
         <IdentityBlock defaultPhone={defaultPhone} />
@@ -357,35 +360,27 @@ function WaitPanel({ row, ci, vertical, closeAt, slug, defaultPhone, offerMinute
   );
 }
 
-function RankSelects({ options }: { options: { value: string; label: string }[] }) {
+/** 순위 사다리: 1순위 = 지금 예약(고정), 2순위 = 기다릴 마감 칸 하나. */
+function RankLadder({ rank1, rank2 }: { rank1: string; rank2: ReactNode }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Field label="1순위">
-        <select name="rank1" required className={inputCls} defaultValue="">
-          <option value="" disabled>마감 칸 선택</option>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      </Field>
-      <Field label="2순위 (선택)">
-        <select name="rank2" className={inputCls} defaultValue="">
-          <option value="">선택 안 함</option>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      </Field>
-    </div>
+    <ol className="grid gap-2 text-sm">
+      <li className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 ring-1 ring-stone-200">
+        <span className="shrink-0 rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-bold text-teal-800">1순위</span>
+        <span className="min-w-0 text-pretty text-stone-700 tabular-nums">{rank1}</span>
+      </li>
+      <li className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2 ring-1 ring-stone-200">
+        <span className="shrink-0 rounded-md bg-orange-50 px-1.5 py-0.5 text-[11px] font-bold text-orange-800">2순위</span>
+        <span className="min-w-0 flex-1 tabular-nums">{rank2}</span>
+      </li>
+    </ol>
   );
 }
 
-function WaitNotes({ offerMinutes, moving }: { offerMinutes: number; moving?: boolean }) {
+function WaitNotes({ offerMinutes }: { offerMinutes: number }) {
   return (
     <ul className="grid gap-1 text-xs text-pretty text-stone-600">
-      <li className="flex gap-1.5"><span aria-hidden>·</span>자리가 나면 순위대로 문자를 드려요. {offerMinutes}분 안에 확정하면 옮겨져요.</li>
-      {moving && <li className="flex gap-1.5"><span aria-hidden>·</span>대기 자리로 옮겨지면 지금 예약은 자동으로 풀려요.</li>}
-      <li className="flex gap-1.5 font-semibold text-stone-800"><span aria-hidden>·</span>2순위로 변경되면 1순위 대기는 종료됩니다.</li>
+      <li className="flex gap-1.5"><span aria-hidden>·</span>2순위 자리가 나면 문자를 드려요. {offerMinutes}분 안에 확정하면 옮겨져요.</li>
+      <li className="flex gap-1.5 font-semibold text-stone-800"><span aria-hidden>·</span>2순위로 옮겨지면 1순위였던 지금 예약은 풀려서 다른 손님에게 열려요.</li>
     </ul>
   );
 }

@@ -26,11 +26,11 @@ const target = (v: string) => {
 };
 
 export async function bookAction(_: Prev, f: FormData): Promise<ActionResult> {
-  const rank1 = target(str(f, 'rank1'));
-  const waitlist = f.get('withWait') === 'on'
-    ? (rank1 ? { consent: f.get('consent') === 'on', rank1, rank2: target(str(f, 'rank2')) } : undefined)
-    : null;
-  if (waitlist === undefined) return { ok: false, message: '대기할 1순위 칸을 골라 주세요.' };
+  // 지금 예약하는 빈 칸이 1순위, 함께 거는 대기는 2순위 한 칸뿐이다.
+  const rank2 = target(str(f, 'rank2'));
+  const withWait = f.get('withWait') === 'on';
+  if (withWait && !rank2) return { ok: false, message: '2순위로 기다릴 시간을 골라 주세요.' };
+  const waitlist = withWait && rank2 ? { consent: f.get('consent') === 'on', rank2 } : null;
   return run(() =>
     svc.bookWithWaitlist(svc.db(), {
       storeSlug: str(f, 'store'), resourceId: Number(str(f, 'resourceId')), startAt: Number(str(f, 'startAt')),
@@ -51,14 +51,15 @@ export async function timedealAction(_: Prev, f: FormData): Promise<ActionResult
 }
 
 export async function waitlistAction(_: Prev, f: FormData): Promise<ActionResult> {
-  const rank2 = str(f, 'rank2');
+  // 마감 칸만 기다리면 1순위. 기존 예약에서 옮기는 변경 대기라면 기존 예약이 1순위, 고른 칸이 2순위.
+  const slot = { resourceId: Number(str(f, 'rank1Resource')), startAt: Number(str(f, 'rank1Start')) };
+  const sourceReservationId = num(f, 'sourceReservationId') ?? null;
   return run(() =>
     svc.registerWaitlist(svc.db(), {
       storeSlug: str(f, 'store'), name: str(f, 'name'), phone: str(f, 'phone'), code: str(f, 'code'),
       consent: f.get('consent') === 'on', hours: num(f, 'hours'), menu: str(f, 'menu') || null, partySize: num(f, 'partySize') ?? null,
-      rank1: { resourceId: Number(str(f, 'rank1Resource')), startAt: Number(str(f, 'rank1Start')) },
-      rank2: target(rank2),
-      sourceReservationId: num(f, 'sourceReservationId') ?? null,
+      ...(sourceReservationId ? { rank2: slot } : { rank1: slot }),
+      sourceReservationId,
     }),
   );
 }

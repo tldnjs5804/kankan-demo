@@ -75,7 +75,7 @@ await step('시나리오 1: 마감 칸 1순위 대기 → 김민수 취소 → �
   await guest.getByText('확정된 제안이에요').waitFor();
 });
 
-await step('빈 칸 예약 + 1·2순위 대기를 한 번에 → 1순위 자리가 나면 옮겨 가고 원래 예약은 풀린다', async () => {
+await step('빈 칸 예약(=1순위) + 2순위 대기 한 칸 → 2순위 자리가 나면 옮겨 가고 1순위였던 예약은 풀린다', async () => {
   const admin = await fresh({ width: 1440, height: 900 });
   await reset(admin);
   const guest = await fresh();
@@ -84,14 +84,15 @@ await step('빈 칸 예약 + 1·2순위 대기를 한 번에 → 1순위 자리�
   const sheet = guest.getByRole('dialog');
   await verify(sheet, '010-7777-1234', '동시고객');
   await sheet.getByRole('switch').click();
-  await sheet.locator('select[name="rank1"]').selectOption({ label: 'C룸 14:00' });
-  await sheet.locator('select[name="rank2"]').selectOption({ label: 'A룸 14:00' });
+  assert.equal(await sheet.locator('select[name="rank1"]').count(), 0, '예약 시트에 1순위 선택이 남아 있음');
+  await sheet.getByText(/1순위.*A룸 13:00.*지금 예약/).waitFor();
+  await sheet.locator('select[name="rank2"]').selectOption({ label: 'C룸 14:00' });
   await sheet.getByRole('checkbox').check();
   await guest.screenshot({ path: `${OUT}/book-with-wait-390.png` });
   await sheet.getByRole('button', { name: '예약하고 대기 걸기' }).click();
-  await sheet.getByText(/1·2순위 대기도 걸어 두었어요/).waitFor();
+  await sheet.getByText(/2순위 대기도 걸어 두었어요/).waitFor();
 
-  // 홍길동이 C룸 14시를 취소 → 1순위 제안 → 확정
+  // 홍길동이 C룸 14시를 취소 → 2순위 제안 → 확정
   const g = await fresh();
   await g.goto(`${BASE}/s/practice/me`);
   await verify(g, '01044445555');

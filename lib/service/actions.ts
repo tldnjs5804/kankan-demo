@@ -186,7 +186,7 @@ type Target = { resourceId: number; startAt: Ms };
  */
 export function bookWithWaitlist(
   db: Db,
-  input: Parameters<typeof bookSlot>[1] & { waitlist?: { consent: boolean; rank1: Target; rank2?: Target | null } | null },
+  input: Parameters<typeof bookSlot>[1] & { waitlist?: { consent: boolean; rank2: Target } | null },
 ) {
   const w = input.waitlist;
   if (!w) return bookSlot(db, input);
@@ -195,12 +195,12 @@ export function bookWithWaitlist(
     registerWaitlist(db, {
       storeSlug: input.storeSlug, name: input.name, phone: input.phone, code: input.code, consent: w.consent,
       hours: input.hours, menu: input.menu, partySize: input.partySize,
-      rank1: w.rank1, rank2: w.rank2 ?? null, sourceReservationId: b.data.reservationId,
+      rank2: w.rank2, sourceReservationId: b.data.reservationId,
     });
     return b;
   }).immediate();
   return {
-    message: `예약이 확정되었고 ${w.rank2 ? '1·2순위' : '1순위'} 대기도 걸어 두었어요. 자리가 나면 문자로 알려드려요.`,
+    message: '예약(1순위)이 확정되었고 2순위 대기도 걸어 두었어요. 2순위 자리가 나면 문자로 알려드려요.',
     data: booked.data,
   };
 }
@@ -247,7 +247,7 @@ export function registerWaitlist(
   input: {
     storeSlug: string; name: string; phone: string; code: string; consent: boolean;
     hours?: number; menu?: string | null; partySize?: number | null;
-    rank1: { resourceId: number; startAt: Ms }; rank2?: { resourceId: number; startAt: Ms } | null;
+    rank1?: { resourceId: number; startAt: Ms } | null; rank2?: { resourceId: number; startAt: Ms } | null;
     sourceReservationId?: number | null;
   },
 ) {
@@ -261,7 +261,10 @@ export function registerWaitlist(
   if (input.rank2 && !input.sourceReservationId) {
     throw new DomainError('마감 칸만 대기할 때는 1순위만 걸 수 있어요. 2순위까지 걸려면 빈 시간을 예약하면서 함께 걸어 주세요.');
   }
-  const targets = [input.rank1, input.rank2].filter((x): x is { resourceId: number; startAt: Ms } => !!x);
+  const targets = ([[1, input.rank1], [2, input.rank2]] as const)
+    .filter((x): x is readonly [1 | 2, { resourceId: number; startAt: Ms }] => !!x[1])
+    .map(([rank, t]) => ({ rank, ...t }));
+  if (targets.length === 0) throw new DomainError('대기할 시간을 골라 주세요.');
   if (targets.length === 2 && targets[0].resourceId === targets[1].resourceId && targets[0].startAt === targets[1].startAt) {
     throw new DomainError('1순위와 2순위는 서로 다른 시간이어야 해요.');
   }
@@ -291,20 +294,20 @@ export function registerWaitlist(
       const held = db.prepare('SELECT COUNT(*) n FROM slot_hold WHERE resource_id = ? AND slot_start >= ? AND slot_start < ?')
         .get(t.resourceId, Math.floor(startAt / HOUR) * HOUR, endAt) as { n: number };
       const inProcess = findVacancies(db, "store_id = ? AND status = 'OPEN' AND stage != 'TIMEDEAL' AND resource_id = ? AND start_at < ? AND end_at > ?", [store.id, t.resourceId, endAt, startAt]);
-      if (held.n === 0 && inProcess.length === 0) throw new DomainError(`${i + 1}순위 시간은 지금 바로 예약할 수 있어요. 대기 대신 예약해 주세요.`);
+      if (held.n === 0 && inProcess.length === 0) throw new DomainError(`${t.rank}순위 시간은 지금 바로 예약할 수 있어요. 대기 대신 예약해 주세요.`);
       const info = db.prepare(
         `INSERT INTO waitlist (store_id, customer_id, group_id, rank, resource_id, start_at, end_at, source_reservation_id, status, consent, menu, party_size, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 1, ?, ?, ?)`,
-      ).run(store.id, c.id, groupId, i + 1, t.resourceId, startAt, endAt, src?.id ?? null, menu, partySize, now);
+      ).run(store.id, c.id, groupId, t.rank, t.resourceId, startAt, endAt, src?.id ?? null, menu, partySize, now);
       if (i === 0) {
         groupId = Number(info.lastInsertRowid);
         db.prepare('UPDATE waitlist SET group_id = ? WHERE id = ?').run(groupId, groupId);
       }
     });
-    const desc = targets.map((t, i) => `${i + 1}순위 ${getResource(db, t.resourceId)?.name} ${fmtRange(t.startAt, t.startAt + hours * HOUR)}`).join(', ');
+    const desc = targets.map((t) => `${t.rank}순위 ${getResource(db, t.resourceId)?.name} ${fmtRange(t.startAt, t.startAt + hours * HOUR)}`).join(', ');
     sendMessage(db, {
       storeId: store.id, phone, kind: 'WAITLIST', now, link: `/s/${store.slug}/me`,
-      body: `[${store.name}] 대기 등록 완료: ${desc}. 자리가 나면 문자로 알려드려요.${targets.length > 1 ? ' 2순위로 변경되면 1순위 대기는 종료됩니다.' : ''}`,
+      body: `[${store.name}] 대기 등록 완료: ${desc}. 자리가 나면 문자로 알려드려요.${src ? ` 옮기게 되면 지금 예약(${getResource(db, src.resourceId)?.name} ${fmtRange(src.startAt, src.endAt)})은 취소돼요.` : ''}`,
     });
     logEvent(db, store.id, now, 'WAITLIST', `대기 등록: ${customerLabel(name, phone)} · ${desc}`);
   }).immediate();

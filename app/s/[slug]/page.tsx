@@ -84,7 +84,7 @@ export default async function StorePage({ params, searchParams }: {
           closeAt={day + store.closeHour * HOUR}
           offerMinutes={store.settings.offerMinutes}
           defaultPhone={phone}
-          change={changing ? { id: changing.id } : null}
+          change={changing ? { id: changing.id, label: `${getResource(d, changing.resourceId)?.name ?? ''} ${fmtDateTime(changing.startAt)}` } : null}
         />
       </div>
     </main>
