@@ -21,7 +21,10 @@ export default function Home() {
         ))}
       </ul>
 
-      <Link href="/demo" className={`${btn('primary')} mt-6`}>데모 도구 (시계 · 문자함 · 초기화)</Link>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link href="/owner/flow" className={btn('primary')}>사장님 시점: 빈 칸이 다시 채워지는 흐름 보기</Link>
+        <Link href="/demo" className={btn('secondary')}>데모 도구 (시계 · 문자함 · 초기화)</Link>
+      </div>
     </main>
   );
 }

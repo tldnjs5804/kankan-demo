@@ -46,6 +46,9 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
               {s.vertical.label}
             </Link>
           ))}
+          <Link href="/owner/flow" className="inline-flex min-h-9 items-center rounded-md px-3 font-semibold text-teal-800 hover:text-teal-950">
+            흐름 한눈에
+          </Link>
           <Link href={`/owner/settings?store=${store.slug}`} className="inline-flex min-h-9 items-center rounded-md px-3 font-semibold text-stone-600 hover:text-stone-900">
             설정
           </Link>

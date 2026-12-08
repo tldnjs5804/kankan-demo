@@ -70,6 +70,10 @@ export default function DemoPage() {
 
         <section className="rounded-xl border border-stone-200 bg-white p-4">
           <SectionTitle>재현 시나리오</SectionTitle>
+          <p className="mb-3 text-sm text-pretty text-stone-600">
+            직접 해 보기 전에 전체 흐름부터 보고 싶다면{' '}
+            <Link href="/owner/flow" className="font-semibold text-teal-800 underline">사장님 시점 흐름 재생</Link>을 열어 보세요.
+          </p>
           <ol className="grid gap-2 text-sm">
             {SCENARIOS.map(([t, body]) => (
               <li key={t}>

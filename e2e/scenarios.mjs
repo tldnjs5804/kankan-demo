@@ -137,6 +137,23 @@ await step('타임딜 목록: 못 채운 공실 노출', async () => {
   assert.ok((await p.getByRole('button').count()) > 0, '타임딜 예약 버튼이 없음');
 });
 
+await step('사장님 흐름 한눈에: A~E 연쇄(취소 → 2순위 D 이동 → D의 1순위 칸 열림 → E 확정)를 단계별로 재생', async () => {
+  const p = await fresh({ width: 1440, height: 1000 });
+  await p.goto(`${BASE}/owner`);
+  await p.getByRole('link', { name: '흐름 한눈에' }).click();
+  await p.waitForURL(/\/owner\/flow/);
+  await p.getByText('A 손님 예약').first().waitFor();
+  await p.getByRole('button', { name: /^6단계/ }).click();
+  await p.getByRole('img', { name: /A룸 15:00, 공실, 2순위.*D 손님에게 자리 안내 문자/ }).waitFor();
+  await p.getByRole('button', { name: '다음 단계' }).click();
+  await p.getByRole('img', { name: /A룸 15:00, D 손님 예약/ }).waitFor();
+  await p.getByRole('img', { name: /C룸 15:00, 공실, 1순위.*E 손님에게 자리 안내 문자/ }).waitFor();
+  await p.getByRole('button', { name: '다음 단계' }).click();
+  await p.getByRole('img', { name: /C룸 15:00, E 손님 예약/ }).waitFor();
+  assert.equal(await p.getByRole('img', { name: /공실/ }).count(), 0, '마지막 단계에 공실이 남음');
+  await p.screenshot({ path: `${OUT}/owner-flow-1440.png`, fullPage: true });
+});
+
 await step('업종별 사장님 화면(미용실·식당) + 설정 저장', async () => {
   const p = await fresh({ width: 1440, height: 900 });
   for (const s of ['salon', 'bistro']) {
