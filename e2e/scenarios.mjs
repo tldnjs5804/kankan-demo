@@ -16,7 +16,7 @@ async function step(name, fn) {
     await fn();
     results.push(['PASS', name]);
   } catch (e) {
-    results.push(['FAIL', name, e.message.split('\n')[0]]);
+    results.push(['FAIL', name, e.message.split('\n').slice(0, 3).join(' ')]);
   }
 }
 const reset = async (page) => {
@@ -90,7 +90,7 @@ await step('시나리오 3·4: 14:00까지 진행 → 박서연 재확인 무응
   await row.getByText('노쇼 취소됨').waitFor();
 });
 
-await step('시나리오 5: 못 채운 공실은 타임딜로 노출', async () => {
+await step('타임딜 목록: 못 채운 공실 노출', async () => {
   const p = await fresh();
   await p.goto(`${BASE}/s/practice/deals`);
   await p.screenshot({ path: `${OUT}/deals-390.png`, fullPage: true });
@@ -115,7 +115,7 @@ await step('업종별 사장님 화면(미용실·식당) + 설정 저장', asyn
   await m.screenshot({ path: `${OUT}/owner-salon-390.png`, fullPage: true });
 });
 
-await step('QR 체크인: 매장 QR → 체크인 화면 → 허용 시간 밖이면 거부', async () => {
+await step('시나리오 5: 매장 QR → 체크인 화면 → 시간 밖 거부 → 12:50 성공 → 예전 QR 만료', async () => {
   const admin = await fresh();
   await reset(admin);
   await admin.goto(`${BASE}/store/1/qr`);
@@ -124,7 +124,23 @@ await step('QR 체크인: 매장 QR → 체크인 화면 → 허용 시간 밖�
   await admin.waitForURL(/\/checkin/);
   await verify(admin, '01066667777');
   await admin.getByRole('button', { name: '체크인' }).click();
-  await admin.getByRole('alert').first().waitFor();
+  await admin.getByText('아직 체크인 시간이 아니에요', { exact: false }).waitFor();
+  const oldUrl = admin.url();
+
+  // 12:50 → 새 QR로 체크인 성공, 예전 QR은 만료
+  await admin.goto(`${BASE}/demo`);
+  for (let i = 0; i < 5; i++) {
+    await admin.locator('main').getByRole('button', { name: '+10분' }).click();
+    await admin.getByText(`12:${i + 1}0:00`).first().waitFor();
+  }
+  await admin.goto(`${BASE}/store/1/qr`);
+  await admin.getByRole('link', { name: /스캔한 것처럼/ }).click();
+  await admin.waitForURL(/\/checkin/);
+  await verify(admin, '01066667777');
+  await admin.getByRole('button', { name: '체크인' }).click();
+  await admin.getByText(/체크인되었어요/).first().waitFor();
+  await admin.goto(oldUrl);
+  await admin.getByText('QR 코드가 만료되었어요', { exact: false }).waitFor();
 });
 
 await browser.close();

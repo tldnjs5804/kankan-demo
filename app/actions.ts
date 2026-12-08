@@ -7,6 +7,8 @@ import * as svc from '@/lib/service';
 import { DomainError, toResult, type ActionResult } from '@/lib/service/errors';
 
 type Prev = ActionResult | null;
+/** 같은 사이트 경로만 허용(//host, /\host 같은 우회 차단). */
+const safeNext = (n: string) => (/^\/(?![/\\])[\w\-/?=&.%]*$/.test(n) ? n : '/');
 const str = (f: FormData, k: string) => String(f.get(k) ?? '');
 const num = (f: FormData, k: string) => (f.get(k) === null || f.get(k) === '' ? undefined : Number(f.get(k)));
 
@@ -58,14 +60,12 @@ export async function verifyPhoneAction(_: Prev, f: FormData): Promise<ActionRes
     return { ok: false, message: e instanceof DomainError ? e.message : '확인하지 못했어요.' };
   }
   await setVerifiedPhone(phone);
-  const next = str(f, 'next');
-  redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+  redirect(safeNext(str(f, 'next')));
 }
 
 export async function logoutAction(f: FormData) {
   await clearVerifiedPhone();
-  const next = str(f, 'next');
-  redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+  redirect(safeNext(str(f, 'next')));
 }
 
 async function withPhone(fn: (phone: string) => { message: string }): Promise<ActionResult> {
