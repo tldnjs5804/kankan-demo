@@ -10,6 +10,7 @@ import {
   acceptOffer,
   advanceClock,
   bookSlot,
+  bookWithWaitlist,
   cancelByCustomer,
   checkinWithQr,
   clockNow,
@@ -89,6 +90,66 @@ describe('시나리오 1: 만석 슬롯 1순위 대기 → 취소 → 제안 →
     const ws = db.prepare('SELECT rank, status FROM waitlist WHERE source_reservation_id = ? ORDER BY rank').all(jieunB.id);
     expect(ws).toEqual([{ rank: 1, status: 'VOIDED' }, { rank: 2, status: 'FULFILLED' }]);
     expect(findVacancies(db, 'source_reservation_id = ? AND reason = ?', [jieunB.id, 'RANK_MOVED'])).toHaveLength(1);
+  });
+});
+
+describe('예약하면서 대기 함께 걸기 / 대기 단독은 1순위만', () => {
+  it('빈 칸 예약과 마감 칸 1·2순위 대기를 한 번에 등록하고, 1순위가 나면 옮겨 가며 원래 예약은 RANK_MOVED 공실이 된다', () => {
+    const { A, C } = { A: rooms()['A룸'], C: rooms()['C룸'] };
+    const r = bookWithWaitlist(db, {
+      storeSlug: 'practice', resourceId: A, startAt: at(13), hours: 1, name: '테스트', phone: NEW_PHONE, code: '123456',
+      waitlist: { consent: true, rank1: { resourceId: C, startAt: at(14) }, rank2: { resourceId: A, startAt: at(14) } },
+    });
+    expect(r.message).toMatch(/대기/);
+    const mine = resOf(NEW_PHONE);
+    expect(mine).toEqual([expect.objectContaining({ resourceId: A, startAt: at(13), status: 'CONFIRMED' })]);
+    const ws = db.prepare('SELECT rank, resource_id resourceId, start_at startAt, source_reservation_id src FROM waitlist WHERE source_reservation_id = ? ORDER BY rank').all(mine[0].id);
+    expect(ws).toEqual([
+      { rank: 1, resourceId: C, startAt: at(14), src: mine[0].id },
+      { rank: 2, resourceId: A, startAt: at(14), src: mine[0].id },
+    ]);
+
+    const gildong = resOf(SEED_PHONES.gildong).find((x) => x.startAt === at(14))!;
+    cancelByCustomer(db, { phone: SEED_PHONES.gildong, reservationId: gildong.id });
+    const offer = lastMessage(NEW_PHONE);
+    expect(offer.kind).toBe('OFFER');
+    acceptOffer(db, tokenOf(offer.link));
+
+    const after = resOf(NEW_PHONE);
+    expect(after.find((x) => x.status === 'CONFIRMED')).toMatchObject({ resourceId: C, startAt: at(14), endAt: at(15) });
+    expect(findVacancies(db, 'source_reservation_id = ? AND reason = ?', [mine[0].id, 'RANK_MOVED'])).toHaveLength(1);
+  });
+
+  it('대기 대상이 잘못되면 예약까지 함께 취소된다(원자성)', () => {
+    const { A, B } = { A: rooms()['A룸'], B: rooms()['B룸'] };
+    expect(() =>
+      bookWithWaitlist(db, {
+        storeSlug: 'practice', resourceId: A, startAt: at(13), hours: 1, name: '테스트', phone: NEW_PHONE, code: '123456',
+        waitlist: { consent: true, rank1: { resourceId: B, startAt: at(17) } },
+      }),
+    ).toThrow(/바로 예약할 수 있어요/);
+    expect(getCustomerByPhone(db, NEW_PHONE) ? resOf(NEW_PHONE) : []).toEqual([]);
+  });
+
+  it('대기 수신 동의가 없으면 예약도 되지 않는다', () => {
+    const { A, C } = { A: rooms()['A룸'], C: rooms()['C룸'] };
+    expect(() =>
+      bookWithWaitlist(db, {
+        storeSlug: 'practice', resourceId: A, startAt: at(13), hours: 1, name: '테스트', phone: NEW_PHONE, code: '123456',
+        waitlist: { consent: false, rank1: { resourceId: C, startAt: at(14) } },
+      }),
+    ).toThrow(/수신 동의/);
+    expect(getCustomerByPhone(db, NEW_PHONE) ? resOf(NEW_PHONE) : []).toEqual([]);
+  });
+
+  it('예약 없이 마감 칸만 대기할 때는 2순위를 걸 수 없다', () => {
+    const { A, C } = { A: rooms()['A룸'], C: rooms()['C룸'] };
+    expect(() =>
+      registerWaitlist(db, {
+        storeSlug: 'practice', name: '테스트', phone: NEW_PHONE, code: '123456', consent: true, hours: 1,
+        rank1: { resourceId: A, startAt: at(14) }, rank2: { resourceId: C, startAt: at(14) },
+      }),
+    ).toThrow(/1순위만/);
   });
 });
 

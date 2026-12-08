@@ -178,6 +178,33 @@ export function bookSlot(
   return { message: '예약이 확정되었어요. 문자함에서 확인할 수 있어요.', data: { reservationId: id } };
 }
 
+type Target = { resourceId: number; startAt: Ms };
+
+/**
+ * 빈 칸을 예약하면서 마감 칸에 1·2순위 대기를 함께 건다. 한 트랜잭션이라 대기 등록이 실패하면 예약도 남지 않는다.
+ * 대기 자리로 옮겨 가면 방금 잡은 예약은 풀리고 RANK_MOVED 공실이 된다(연쇄 당김 금지 대상).
+ */
+export function bookWithWaitlist(
+  db: Db,
+  input: Parameters<typeof bookSlot>[1] & { waitlist?: { consent: boolean; rank1: Target; rank2?: Target | null } | null },
+) {
+  const w = input.waitlist;
+  if (!w) return bookSlot(db, input);
+  const booked = db.transaction(() => {
+    const b = bookSlot(db, input);
+    registerWaitlist(db, {
+      storeSlug: input.storeSlug, name: input.name, phone: input.phone, code: input.code, consent: w.consent,
+      hours: input.hours, menu: input.menu, partySize: input.partySize,
+      rank1: w.rank1, rank2: w.rank2 ?? null, sourceReservationId: b.data.reservationId,
+    });
+    return b;
+  }).immediate();
+  return {
+    message: `예약이 확정되었고 ${w.rank2 ? '1·2순위' : '1순위'} 대기도 걸어 두었어요. 자리가 나면 문자로 알려드려요.`,
+    data: booked.data,
+  };
+}
+
 /** 타임딜 예약: 공실의 남은 구간(지금 이후)에서 시작한다. */
 export function bookTimedeal(
   db: Db,
@@ -231,6 +258,9 @@ export function registerWaitlist(
   const name = requireName(input.name);
   if (!input.consent) throw new DomainError('자리가 나면 문자로 알려드려야 해서 수신 동의가 필요해요.');
   const { hours, menu } = resolveHours(store, input);
+  if (input.rank2 && !input.sourceReservationId) {
+    throw new DomainError('마감 칸만 대기할 때는 1순위만 걸 수 있어요. 2순위까지 걸려면 빈 시간을 예약하면서 함께 걸어 주세요.');
+  }
   const targets = [input.rank1, input.rank2].filter((x): x is { resourceId: number; startAt: Ms } => !!x);
   if (targets.length === 2 && targets[0].resourceId === targets[1].resourceId && targets[0].startAt === targets[1].startAt) {
     throw new DomainError('1순위와 2순위는 서로 다른 시간이어야 해요.');
