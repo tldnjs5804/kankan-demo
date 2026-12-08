@@ -377,3 +377,20 @@ describe('QR 토큰', () => {
     expect(verifyQrToken(makeQrToken(1, at(13), 'other'), at(13), secret)).toEqual({ ok: false, reason: 'INVALID' });
   });
 });
+
+describe('다음 이벤트 시각(데모 시계 점프)', () => {
+  it('재확인 발송·마감, 노쇼 판정, 공실 만료 중 가장 이른 미래 시각을 고른다', () => {
+    const r = res({ startAt: at(16), endAt: at(17), createdAt: at(10, 0, -3) });
+    const base = { offers: [], vacancies: [], reservations: [r], settings: S };
+    expect(nextEventAt({ ...base, now: at(12, 0, -1) })).toBe(at(20, 0, -1)); // 전날 20시 1차 문자
+    expect(nextEventAt({ ...base, now: at(12), reservations: [{ ...r, reconfirmSent: 1 }] })).toBe(at(14)); // 2차
+    expect(nextEventAt({ ...base, now: at(14), reservations: [{ ...r, reconfirmSent: 2 }] })).toBe(at(14, 30)); // 마감
+    expect(nextEventAt({ ...base, now: at(14), reservations: [{ ...r, reconfirmed: true }] })).toBe(at(16, 15)); // 노쇼
+    expect(nextEventAt({ ...base, now: at(12), reservations: [], vacancies: [vac({ endAt: at(16) })] })).toBe(at(16));
+    expect(nextEventAt({ ...base, now: at(18) })).toBeNull();
+  });
+  it('재확인을 끄면 재확인 이벤트가 없다', () => {
+    const r = res({ startAt: at(16), endAt: at(17) });
+    expect(reconfirmAction(r, at(14), { ...S, reconfirmEnabled: false })).toBeNull();
+  });
+});
