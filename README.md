@@ -183,5 +183,6 @@ e2e/           브라우저 시나리오
 
 ## 제안서 자료
 
+- [제안서 PPT](docs/proposal/kankan-proposal.pptx): 표지 + 6개 항목 + 출처·가정·AI 사용 내역, 총 8장 (발표 메모 포함)
 - [제안서에 담을 내용 정리](docs/proposal/outline.md): 6개 항목별 내용, 사실/가정 구분, 가격 근거, 와이어프레임, 출처·AI 사용 내역
 - [리서치 노트](docs/proposal/research.md): 노쇼 통계, 경쟁 서비스·요금, 문자 단가, 정부 지원사업 (출처 링크 포함)
