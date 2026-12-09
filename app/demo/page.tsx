@@ -19,6 +19,7 @@ const SCENARIOS = [
   ['3. 재확인 무응답 자동 취소', '+1시간(13:00) → 박서연에게 당일 재확인 문자 → +10분 3번(13:30) → 자동 취소, 공실은 타임딜.'],
   ['4. 노쇼', '다음 이벤트로 13:10(식당 노쇼)·13:15(연습실 강하늘 노쇼) → 남은 시간은 타임딜. 사장님 화면에서 노쇼 판정 취소 가능.'],
   ['5. QR 체크인', '매장 QR → 체크인 화면에서 번호 입력. 시작 ±15분 안에만 되고, 1분 지난 QR은 거부돼요.'],
+  ['6. 데이터 최적화 추천 적용', '칸칸 한눈에 보기 → 7장 데이터 최적화에서 "데모 매장에 적용"을 누르면 연습실 설정(재확인 시점·제안 대기시간·당김 할인율)이 바뀌어요. 사장님 앱 → 설정에서 확인하고, 같은 화면의 "기본값으로"로 되돌려요.'],
 ];
 
 export default function DemoPage() {
@@ -72,7 +73,10 @@ export default function DemoPage() {
           <SectionTitle>재현 시나리오</SectionTitle>
           <p className="mb-3 text-sm text-pretty text-stone-600">
             직접 해 보기 전에 전체 흐름부터 보고 싶다면{' '}
-            <Link href="/owner/flow" className="font-semibold text-teal-800 underline">사장님 시점 흐름 재생</Link>을 열어 보세요.
+            <Link href="/owner/flow" className="font-semibold text-teal-800 underline">칸칸 한눈에 보기</Link>를 열어 보세요. 하루 흐름(예약 → 연쇄 회수 → 재확인 → 당김·타임딜 → QR·노쇼)과{' '}
+            <Link href="/owner/flow?ch=settle" className="font-semibold text-teal-800 underline">정산·요금제</Link>,{' '}
+            <Link href="/owner/flow?ch=insights" className="font-semibold text-teal-800 underline">데이터 최적화</Link>,{' '}
+            <Link href="/owner/flow?ch=modules" className="font-semibold text-teal-800 underline">업종 모듈</Link>까지 한 화면에서 넘겨 볼 수 있어요.
           </p>
           <ol className="grid gap-2 text-sm">
             {SCENARIOS.map(([t, body]) => (

@@ -2,7 +2,7 @@
 import type { Db } from '../db';
 import { HOUR, MIN, makeQrToken, type Ms } from '../engine';
 import { DAY, kstDayStart } from '../engine/time';
-import { monthlyBill } from '../engine/billing';
+import { recovered } from '../engine/billing';
 import { customerLabel } from '../format';
 import { clockState } from './clock';
 import {
@@ -125,13 +125,13 @@ const reservationStatusLabel = (r: ReservationRow) => {
   return { CHECKED_IN: '체크인 완료', NO_SHOW: '노쇼', CANCELLED: '취소', MOVED: '변경됨', NOSHOW_REVOKED: '노쇼 취소됨' }[r.status] ?? r.status;
 };
 
-/** 이번 달(KST) 칸칸 요금: 순증·이용 완료 예약만, 회복 매출 10% 이하, 매장별 월 상한 */
-export function billingSummary(db: Db, store: Store, now: Ms) {
+/** 이번 달(KST) 칸칸이 되찾은 매출: 칸칸이 새 손님으로 다시 채우고 이용까지 끝난 예약 − 당김 할인(예약을 옮긴 것은 0원) */
+export function recoveredSummary(db: Db, store: Store, now: Ms) {
   const kst = new Date(now + 9 * HOUR);
   const monthStart = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), 1) - 9 * HOUR;
   const monthEnd = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth() + 1, 1) - 9 * HOUR;
   const items = findReservations(db, 'r.store_id = ? AND r.start_at >= ? AND r.start_at < ?', [store.id, monthStart, monthEnd]);
-  return monthlyBill(items, store.vertical.hourlyPrice, getResources(db, store.id).length, now);
+  return recovered(items, store.vertical.hourlyPrice, now);
 }
 
 /** 사장님 대시보드 */
@@ -199,7 +199,7 @@ export function ownerDashboard(db: Db, store: Store, now: Ms) {
   });
 
   const log = db.prepare('SELECT at, kind, text FROM event_log WHERE store_id = ? ORDER BY id DESC LIMIT 30').all(store.id) as { at: number; kind: string; text: string }[];
-  return { resources, timeline, openVacancies, pendingOffers, discountTargets, noShowCustomers, stats, week, log, day, bill: billingSummary(db, store, now) };
+  return { resources, timeline, openVacancies, pendingOffers, discountTargets, noShowCustomers, stats, week, log, day, recovered: recoveredSummary(db, store, now) };
 }
 
 export function demoPanel(db: Db) {
