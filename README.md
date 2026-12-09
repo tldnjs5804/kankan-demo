@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000 (처음 접속 시 DB 자동 생성
 
 | 명령 | 내용 |
 |---|---|
-| `npm test` | 엔진 단위 테스트 47개 + 서비스 통합 테스트 18개 + 사장님 흐름 스토리 테스트 10개 (Vitest) |
+| `npm test` | 엔진 단위 테스트 47개 + 과금 규칙 테스트 17개 + 서비스 통합 테스트 18개 + 사장님 흐름 스토리 테스트 11개 (Vitest, 총 93개) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run build && npm start` | 프로덕션 빌드 |
 | `npm run seed` | DB를 시드 상태로 초기화 (`/demo`의 초기화 버튼과 같음) |
@@ -183,6 +183,7 @@ e2e/           브라우저 시나리오
 
 ## 제안서 자료
 
-- [제안서 PPT](docs/proposal/kankan-proposal.pptx): 표지 + 6개 항목 + 출처·가정·AI 사용 내역, 총 8장 (발표 메모 포함)
+- [제안서 PPT](docs/proposal/kankan-proposal.pptx): 표지 + 6개 항목(가격·악용 방지 2장) + 출처·가정·AI 사용 내역, 총 9장 (발표 메모 포함)
+- [수익 구조 상세 설계](docs/proposal/revenue-model.md): 순증·이용 완료 과금, 월 상한, 사장님·손님·칸칸 악용 시나리오 21개와 대응
 - [제안서에 담을 내용 정리](docs/proposal/outline.md): 6개 항목별 내용, 사실/가정 구분, 가격 근거, 와이어프레임, 출처·AI 사용 내역
 - [리서치 노트](docs/proposal/research.md): 노쇼 통계, 경쟁 서비스·요금, 문자 단가, 정부 지원사업 (출처 링크 포함)

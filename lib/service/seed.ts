@@ -131,6 +131,12 @@ export function seed(db: Db, realNow: Ms = Date.now()): Ms {
     pastVac(P.id, C, at(20, 0, -1), at(21, 0, -1), 'PULLED_FORWARD', 'FILLED', 'TIMEDEAL', 60);
     pastVac(S.id, MH, at(11, 0, -1), at(12, 0, -1), 'NO_RECONFIRM', 'FILLED', 'WAITLIST', 60);
     pastVac(R.id, T2, at(19, 0, -1), at(21, 0, -1), 'NO_SHOW', 'EXPIRED', null, 0);
+    // 위 공실을 실제로 채운 예약(어제, 이용 완료) → 이번 달 칸칸 요금 계산에 쓰인다
+    res(P.id, cust.jieun, A, at(18, 0, -1), at(20, 0, -1), { status: 'CHECKED_IN', source: 'WAITLIST', checkedIn: at(18, 0, -1) }); // 새 손님: 청구
+    const pulledRes = res(P.id, cust.haneul, C, at(16, 0, -1), at(17, 0, -1), { status: 'CHECKED_IN', source: 'PULL', checkedIn: at(16, 0, -1) });
+    db.prepare('UPDATE reservation SET moved_from_start = ?, discount_pct = 5 WHERE id = ?').run(at(20, 0, -1), pulledRes); // 당김: 0원
+    const dealRes = res(P.id, cust.yujin, C, at(20, 0, -1), at(21, 0, -1), { status: 'CHECKED_IN', source: 'TIMEDEAL', checkedIn: at(20, 0, -1) });
+    db.prepare('UPDATE reservation SET discount_pct = 30 WHERE id = ?').run(dealRes); // 타임딜 30% 할인: 청구
 
     // 박서연은 어제(전날) 재확인 문자를 받고 아직 응답하지 않았다
     sendMessage(db, {

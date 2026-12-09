@@ -1,4 +1,4 @@
-import { CalendarCheck2, CalendarX2, Clock3 } from 'lucide-react';
+import { CalendarCheck2, CalendarX2, Clock3, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import { ownerCheckinAction, ownerDiscountAction, ownerRevokeNoShowAction } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/ActionForm';
@@ -8,6 +8,8 @@ import { Badge, Empty, SectionTitle, TONE, statusTone } from '@/components/ui';
 import { HOUR } from '@/lib/engine';
 import { REASON_LABEL, STAGE_LABEL, customerLabel, fmtDate, fmtDateTime, fmtEnd, fmtTime } from '@/lib/format';
 import { db, getStoreBySlug, getStores, ownerDashboard, sync } from '@/lib/service';
+
+const won = (n: number) => n.toLocaleString('ko-KR');
 
 /** 사장님 앱: 오늘 타임라인, 공실과 사유, 진행 중인 제안, 현장 할인 대상, 노쇼 고객, 이번 주 요약. */
 export default async function OwnerPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
@@ -81,6 +83,31 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
         <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-stone-200/70">
           <h2 className="text-sm font-bold tracking-tight">요일별 공실과 회복</h2>
           <WeekChart data={dash.week} />
+        </div>
+      </section>
+
+      <section className="mt-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-stone-200/70" aria-label="이번 달 칸칸 요금">
+        <div className="flex flex-wrap items-start gap-4">
+          <span className="grid size-9 place-items-center rounded-xl bg-stone-100 text-stone-700">
+            <Receipt className="size-[18px]" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-stone-500">이번 달 칸칸 요금</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              {won(dash.bill.total)}
+              <span className="ml-1 text-xs font-medium text-stone-500">원 · 상한 {won(dash.bill.cap)}원</span>
+            </p>
+            <p className="mt-1 text-xs text-stone-600">
+              청구 {dash.bill.chargedCount}건: 칸칸이 새 손님으로 다시 채우고 이용까지 끝난 예약만
+              {dash.bill.waived > 0 && <> · 상한 넘은 {won(dash.bill.waived)}원 면제</>}
+              {dash.bill.pendingCount > 0 && <> · 이용 전 {dash.bill.pendingCount}건(예정 {won(dash.bill.pendingFee)}원)</>}
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-1.5 text-xs text-stone-600" aria-label="청구하지 않는 경우">
+            <li className="rounded-full bg-stone-100 px-2.5 py-1">예약 옮기기·당김 {dash.bill.excluded.MOVE ?? 0}건 0원</li>
+            <li className="rounded-full bg-stone-100 px-2.5 py-1">노쇼·취소 {dash.bill.excluded.NOT_USED ?? 0}건 0원</li>
+            <li className="rounded-full bg-stone-100 px-2.5 py-1">사장님이 받은 예약 0원</li>
+          </ul>
         </div>
       </section>
 

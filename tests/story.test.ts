@@ -47,6 +47,14 @@ describe('buildOwnerStory', () => {
     expect(s.kpi).toMatchObject({ booked: 4, filled: 2 });
   });
 
+  it('요금은 다시 채운 칸 수가 아니라 새 손님으로 늘어난 예약에만 매긴다', () => {
+    // D가 옮긴 것은 예약 수가 그대로라 0원, E가 들어와야 1건
+    expect(step('D-move').kpi).toMatchObject({ filled: 1, billable: 0, fee: 0 });
+    expect(step('E-fill').kpi).toMatchObject({ filled: 2, billable: 1, fee: 1000 });
+    // 사장님 예약 페이지로 직접 받은 A~D의 예약은 0원
+    expect(step('D-book').kpi).toMatchObject({ billable: 0, fee: 0 });
+  });
+
   it('모든 단계에 사장님 시점 설명이 있다', () => {
     for (const s of story.steps) {
       expect(s.title.length).toBeGreaterThan(0);

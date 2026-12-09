@@ -26,7 +26,7 @@ export function OwnerFlow({ story }: { story: OwnerStory }) {
   const commitAt = Math.max(0, scenes.findIndex((x) => x.kind === 'done'));
   const committed = sc >= commitAt;
   // 손님이 버튼을 누르기 전에는 직전 단계 시간표를 보여 준다
-  const empty = useMemo(() => ({ ...story.steps[0], blocks: [], waits: [], vacancies: [], offers: [], sms: [], kpi: { booked: 0, waiting: 0, open: 0, filled: 0 } }), [story]);
+  const empty = useMemo(() => ({ ...story.steps[0], blocks: [], waits: [], vacancies: [], offers: [], sms: [], kpi: { booked: 0, waiting: 0, open: 0, filled: 0, billable: 0, fee: 0 } }), [story]);
   const s = committed ? step : { ...(story.steps[i - 1] ?? empty), focus: step.focus, actor: step.actor };
 
   // 단계 안의 휴대폰 장면 자동 넘김
@@ -151,6 +151,11 @@ export function OwnerFlow({ story }: { story: OwnerStory }) {
             <Kpi Icon={Hourglass} label="대기 손님" value={s.kpi.waiting} tone="text-stone-600 bg-stone-100" />
             <Kpi Icon={CalendarX2} label="열린 공실" value={s.kpi.open} tone="text-orange-600 bg-orange-50" />
             <Kpi Icon={Sparkles} label="다시 채움" value={s.kpi.filled} tone="text-teal-700 bg-teal-50" />
+            <p className={`${card} col-span-2 px-3 py-2.5 text-xs text-stone-600 sm:col-span-4`} aria-label="칸칸 요금">
+              <span className="font-semibold text-stone-900">칸칸 요금 대상 {s.kpi.billable}건 · {s.kpi.fee.toLocaleString('ko-KR')}원</span>
+              {s.kpi.filled > s.kpi.billable && <> · 다시 채운 {s.kpi.filled}칸 중 예약을 옮긴 {s.kpi.filled - s.kpi.billable}건은 예약 수가 늘지 않아 0원</>}
+              {s.kpi.billable > 0 && <> · 손님이 이용을 마쳐야 청구</>}
+            </p>
           </section>
         </div>
 

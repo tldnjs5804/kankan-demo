@@ -27,6 +27,8 @@ export interface Vertical {
   settings: Partial<Settings>;
   /** 당김 제안 문구에 쓸 혜택 설명 */
   pullBenefit: (pct: number) => string;
+  /** 과금 상한(회복 매출의 10%) 계산용 시간당 단가(원). 가정값: 파일럿 매장 요금표로 바꾼다 */
+  hourlyPrice: number;
 }
 
 export const VERTICALS: Record<VerticalKey, Vertical> = {
@@ -42,6 +44,7 @@ export const VERTICALS: Record<VerticalKey, Vertical> = {
     closeHour: 24,
     settings: {},
     pullBenefit: (pct) => (pct > 0 ? `현장에서 ${pct}% 할인해 드려요` : '앞당겨 이용하실 수 있어요'),
+    hourlyPrice: 15_000,
   },
   salon: {
     key: 'salon',
@@ -61,6 +64,8 @@ export const VERTICALS: Record<VerticalKey, Vertical> = {
     // 시술은 준비 시간이 길어 노쇼 판정을 더 빨리 하고, 재확인 문자는 저녁 7시에 보낸다
     settings: { noShowMinutes: 10, reconfirmDayBeforeHour: 19 },
     pullBenefit: (pct) => (pct > 0 ? `시술 금액에서 ${pct}% 할인해 드려요` : '앞당겨 시술받으실 수 있어요'),
+    // 여성 커트 평균 19,558원(참가격, 2025-08)을 1시간 기준으로 반올림
+    hourlyPrice: 20_000,
   },
   restaurant: {
     key: 'restaurant',
@@ -75,6 +80,7 @@ export const VERTICALS: Record<VerticalKey, Vertical> = {
     // 식당은 노쇼 판정 10분, 당김은 할인 없이(0%) 기준 2시간, 재확인은 3시간 전·마감 2시간 전
     settings: { noShowMinutes: 10, pullDiscountPct: 0, pullMinHours: 2, reconfirmHoursBefore: 3, reconfirmDeadlineMinutes: 120 },
     pullBenefit: (pct) => (pct > 0 ? `식사 금액에서 ${pct}% 할인해 드려요` : '원하시면 더 이른 시간에 식사하실 수 있어요'),
+    hourlyPrice: 30_000,
   },
 };
 

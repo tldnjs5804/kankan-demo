@@ -4,6 +4,7 @@ import { openDb, type Db } from '../db';
 import { HOUR, type Ms } from '../engine';
 import { fmtTime } from '../format';
 import { acceptOffer, bookSlot, bookWithWaitlist, cancelByCustomer, registerWaitlist } from './actions';
+import { billingSummary } from './queries';
 import { getResources, getStoreBySlug } from './repo';
 import { sync } from './runner';
 import { seed } from './seed';
@@ -36,7 +37,7 @@ export type StoryStep = {
   vacancies: StoryVacancy[];
   offers: StoryOffer[];
   sms: StorySms[];
-  kpi: { booked: number; waiting: number; open: number; filled: number };
+  kpi: { booked: number; waiting: number; open: number; filled: number; billable: number; fee: number };
   scenes: Scene[];
 };
 export type OwnerStory = {
@@ -122,11 +123,13 @@ export function buildOwnerStory(realNow: Ms = Date.now()): OwnerStory {
       if (msgs.length) lastMsg = msgs[msgs.length - 1].id;
       const sms = msgs.filter((m) => byPhone.has(m.phone)).map((m) => ({ to: byPhone.get(m.phone)!, kind: m.kind, body: m.body }));
       const filled = (db.prepare("SELECT COUNT(*) n FROM vacancy WHERE store_id = ? AND status = 'FILLED'").get(store.id) as { n: number }).n;
+      // 요금 대상: 채운 공실 수가 아니라 "새 손님으로 순증한 예약" 수(옮기기는 0원)
+      const bill = billingSummary(db, store, sync(db));
       // 문자 장면은 이번 단계에 실제로 발송된 제안 문자 본문을 그대로 쓴다
       const filledScenes = scenes.map((sc) => (sc.kind === 'sms' ? { ...sc, body: sms.filter((m) => m.to === sc.who && m.kind === 'OFFER').at(-1)?.body ?? '' } : sc));
       steps.push({
         key, actor, focus, title, owner, now: sync(db), blocks, waits, vacancies, offers, sms, scenes: filledScenes,
-        kpi: { booked: blocks.length, waiting: new Set(waits.map((w) => w.who)).size, open: vacancies.length, filled },
+        kpi: { booked: blocks.length, waiting: new Set(waits.map((w) => w.who)).size, open: vacancies.length, filled, billable: bill.chargedCount + bill.pendingCount, fee: bill.subtotal + bill.pendingFee },
       });
     };
 
