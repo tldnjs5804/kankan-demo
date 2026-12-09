@@ -23,7 +23,6 @@ export default function Home() {
 
       <div className="mt-6 flex flex-wrap gap-2">
         <Link href="/owner/flow" className={btn('primary')}>사장님 시점: 빈 칸이 다시 채워지는 흐름 보기</Link>
-        <Link href="/custom" className={btn('secondary')}>Custom 플랜 시연: 스크린골프 타석·장비 배정</Link>
         <Link href="/demo" className={btn('secondary')}>데모 도구 (시계 · 문자함 · 초기화)</Link>
       </div>
     </main>
