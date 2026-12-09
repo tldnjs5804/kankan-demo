@@ -1,5 +1,5 @@
 // 모든 화면 상단의 데모 바: 데모 시계와 조작 버튼, 문자함 바로가기. 모바일에서는 스크롤과 함께 올라가고, 넓은 화면에서는 고정된다.
-import { FastForward, Home, Inbox, Pause, Play, Plus, SkipForward, Store } from 'lucide-react';
+import { FastForward, Home, Inbox, Pause, Play, Plus, Puzzle, SkipForward, Store } from 'lucide-react';
 import Link from 'next/link';
 import { clockAction } from '@/app/actions';
 import { fmtDateTime } from '@/lib/format';
@@ -45,6 +45,10 @@ export function DemoBar() {
           <Link href="/demo#inbox" className={b}>
             <Inbox className="size-3.5" aria-hidden />
             문자함 <span className="rounded-full bg-teal-500/20 px-1.5 text-[10px] text-teal-200 tabular-nums">{unread}</span>
+          </Link>
+          <Link href="/custom" className={b}>
+            <Puzzle className="size-3.5" aria-hidden />
+            Custom
           </Link>
           <Link href="/owner" className={b}>
             <Store className="size-3.5" aria-hidden />
