@@ -89,6 +89,14 @@ describe('placeBefore: 공통 엔진은 손님이 고른 룸을 그대로 고정
     expect(two.outcome).toBe('CLUB_SHORT');
     expect(two.short).toEqual({ M: 1 });
   });
+
+  it('이미 재고를 넘긴 상태에서 들어온 예약은 자기가 빌린 수량만큼만 부족으로 센다', () => {
+    const one = placeBefore(GOLF_BAYS, GOLF_STOCK, [], req({ id: 'a', start: 19, rent: { M: 3 }, pick: 1 }));
+    const two = placeBefore(GOLF_BAYS, GOLF_STOCK, one.bookings, req({ id: 'b', start: 20, rent: { M: 2 }, pick: 2 }));
+    const three = placeBefore(GOLF_BAYS, GOLF_STOCK, two.bookings, req({ id: 'c', start: 20, rent: { M: 1 }, pick: 3 }));
+    expect(two.short).toEqual({ M: 2 });
+    expect(three.short).toEqual({ M: 1 });
+  });
 });
 
 describe('placeAfter: 맞춤 배정 엔진', () => {

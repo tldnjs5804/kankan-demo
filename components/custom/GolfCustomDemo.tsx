@@ -32,15 +32,13 @@ export function GolfCustomDemo({ story }: { story: GolfStory }) {
   const step = story.steps[i];
   const hours = useMemo(() => Array.from({ length: story.close - story.open }, (_, k) => story.open + k), [story]);
 
+  // 마지막 단계에 닿으면 재생이 저절로 멈춘 것으로 본다
+  const isPlaying = playing && i < last;
   useEffect(() => {
-    if (!playing) return;
-    if (i >= last) {
-      setPlaying(false);
-      return;
-    }
+    if (!isPlaying) return;
     const t = setTimeout(() => setI((x) => Math.min(last, x + 1)), STEP_MS);
     return () => clearTimeout(t);
-  }, [playing, i, last]);
+  }, [isPlaying, i, last]);
 
   const go = (n: number) => {
     setPlaying(false);
@@ -67,12 +65,12 @@ export function GolfCustomDemo({ story }: { story: GolfStory }) {
               if (atEnd) {
                 setI(0);
                 setPlaying(true);
-              } else setPlaying((p) => !p);
+              } else setPlaying(!isPlaying);
             }}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 hover:bg-teal-800 active:scale-[0.97]"
           >
-            {atEnd ? <RotateCcw className="size-4" aria-hidden /> : playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-            {atEnd ? '처음부터' : playing ? '일시정지' : '자동 재생'}
+            {atEnd ? <RotateCcw className="size-4" aria-hidden /> : isPlaying ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+            {atEnd ? '처음부터' : isPlaying ? '일시정지' : '자동 재생'}
           </button>
           <button type="button" onClick={() => go(i + 1)} disabled={atEnd} className={ctl} aria-label="다음 단계">
             <ChevronRight className="size-5" aria-hidden />
@@ -98,6 +96,10 @@ export function GolfCustomDemo({ story }: { story: GolfStory }) {
         </div>
       </div>
 
+      <p className="sr-only" aria-live="polite">
+        {i + 1}단계 {step.title}. 적용 전: {step.before.note.title}. 적용 후: {step.after.note.title}.
+      </p>
+
       {/* 지금 들어온 예약 요청 */}
       <AnimatePresence mode="wait" initial={false}>
         <motion.section
@@ -106,7 +108,6 @@ export function GolfCustomDemo({ story }: { story: GolfStory }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
           className={`${card} mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-4`}
-          aria-live="polite"
         >
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-teal-700 text-white">
             {req ? <Users className="size-5" aria-hidden /> : <Flag className="size-5" aria-hidden />}
@@ -359,12 +360,20 @@ function Block({ side, b, from, bays }: { side: string; b: ShownBooking; from: n
   const problem = b.status === 'HAND_MISMATCH' ? '좌타 불가 룸' : '클럽 부족';
   const tone = issue ? 'bg-rose-100 text-rose-950 ring-1 ring-rose-300' : 'bg-teal-600 text-white';
   const ring = b.fresh ? (issue ? 'outline-2 outline-offset-2 outline-rose-500' : 'outline-2 outline-offset-2 outline-teal-500') : b.movedFrom ? 'outline-2 outline-offset-2 outline-amber-400' : '';
-  const label = `${b.name} ${b.party}인 ${b.hand === 'L' ? '좌타' : '우타'} ${b.start}~${b.start + b.hours}시, ${rentText(b.rent)}${issue ? `, ${problem}` : ''}`;
+  const label = [
+    `${b.name} ${b.party}인 ${b.hand === 'L' ? '좌타' : '우타'} ${b.start}~${b.start + b.hours}시`,
+    rentText(b.rent),
+    issue && problem,
+    b.movedFrom != null && `${short(bays, b.movedFrom)}번 룸에서 옮겨옴`,
+    b.askedStart != null && b.fresh && `${b.askedStart}시 요청을 ${b.start}시로 조정`,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <motion.div
       layout
       layoutId={`${side}-${b.id}`}
-      initial={{ opacity: 0, scale: 0.92 }}
+      initial={b.movedFrom != null ? false : { opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       style={{ gridColumn: `${b.start - from + 1} / span ${b.hours}`, gridRow: 1 }}
       className={`relative z-[1] flex min-w-0 flex-col justify-center rounded-lg px-2 py-1 ${tone} ${ring}`}
@@ -416,7 +425,7 @@ function ClubRow({ label, stock, use, hours, tracked }: { label: string; stock: 
               <motion.span
                 className={`absolute inset-x-0 bottom-0 ${tracked ? 'bg-teal-100' : 'bg-stone-200'}`}
                 initial={false}
-                animate={{ height: `${(n / stock) * 100}%` }}
+                animate={{ height: `${stock > 0 ? Math.min(1, n / stock) * 100 : 100}%` }}
                 aria-hidden
               />
             )}

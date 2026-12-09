@@ -120,7 +120,12 @@ function shortageFor(all: GolfRequest[], r: GolfRequest, stock: Record<ClubKind,
     const want = r.rent[k] ?? 0;
     if (!want) continue;
     let over = 0;
-    for (let h = r.start; h < end(r); h++) over = Math.max(over, use[k][h - OPEN] - stock[k]);
+    for (let h = Math.max(OPEN, r.start); h < Math.min(CLOSE, end(r)); h++) {
+      const withR = use[k][h - OPEN];
+      // r이 들어오기 전부터 재고를 넘던 몫은 r이 못 빌린 수량이 아니다
+      const already = Math.max(0, withR - want - stock[k]);
+      over = Math.max(over, withR - stock[k] - already);
+    }
     if (over > 0) short[k] = Math.min(want, over);
   }
   return short;
@@ -331,10 +336,11 @@ export function buildGolfStory(bays: Bay[] = GOLF_BAYS, stock: Record<ClubKind, 
       const bay = bayName(placed.bay);
       if (a.outcome === 'SHIFTED') {
         const why = [a.reasons.includes('BAY') && '빈 타석', a.reasons.includes('CLUB') && '대여 클럽'].filter(Boolean).join('과 ');
+        const lack = why ? `${hh(r.start)}에는 ${why}이 모자라다는 걸` : `${hh(r.start)}은 영업시간에 맞지 않는다는 걸`;
         return {
           tone: 'good',
           title: `${hh(r.start)} 대신 ${hh(placed.start)} 제안 → 손님 확정`,
-          body: `${hh(r.start)}에는 ${why}이 모자라다는 걸 예약 단계에서 먼저 알려 주고, 다 되는 ${span(placed)} ${bay}을 제안했어요. 현장 문제를 예약 전에 막았어요.`,
+          body: `${lack} 예약 단계에서 먼저 알려 주고, 다 되는 ${span(placed)} ${bay}을 제안했어요. 현장 문제를 예약 전에 막았어요.`,
         };
       }
       if (a.moved.length) {

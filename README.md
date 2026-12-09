@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000 (처음 접속 시 DB 자동 생성
 
 | 명령 | 내용 |
 |---|---|
-| `npm test` | 엔진 단위 테스트 47개 + 과금 규칙 테스트 17개 + 서비스 통합 테스트 18개 + 사장님 흐름 스토리 테스트 11개 + Custom 플랜(스크린골프) 테스트 17개 (Vitest, 총 110개) |
+| `npm test` | 엔진 단위 테스트 47개 + 과금 규칙 테스트 17개 + 서비스 통합 테스트 18개 + 사장님 흐름 스토리 테스트 11개 + Custom 플랜(스크린골프) 테스트 18개 (Vitest, 총 111개) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run build && npm start` | 프로덕션 빌드 |
 | `npm run seed` | DB를 시드 상태로 초기화 (`/demo`의 초기화 버튼과 같음) |
