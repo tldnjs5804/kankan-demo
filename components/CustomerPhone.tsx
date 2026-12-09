@@ -1,8 +1,8 @@
 'use client';
 // /owner/flow 오른쪽 "손님 휴대폰": 사장님 시간표가 바뀌는 그 순간 손님 쪽에서 무엇을 눌렀는지를 같이 보여 준다.
-// 실제 고객 화면(BookingBoard·/me·/offer)을 축소해 다시 그린 읽기 전용 모형이며, 장면(Scene)은 서버 스토리에서 온다.
+// 실제 고객 화면(BookingBoard·/me·/offer·/reconfirm·/deals·/checkin)을 축소해 다시 그린 읽기 전용 모형이며, 장면(Scene)은 서버 스토리에서 온다.
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, CalendarCheck2, CheckCircle2, ChevronLeft, Info, MessageSquareText, Signal, Wifi } from 'lucide-react';
+import { ArrowDown, Bell, CalendarCheck2, CheckCircle2, ChevronLeft, Info, MessageSquareText, QrCode, Signal, Tag, Wifi, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { HOUR } from '@/lib/engine';
 import { fmtEnd, fmtTime } from '@/lib/format';
@@ -44,6 +44,13 @@ export function CustomerPhone({ story, scene, sceneKey, now }: { story: OwnerSto
     </div>
   );
 }
+
+const SMS_TONE = {
+  offer: { link: 'kankan.kr/offer/…', foot: '다른 사람에게 동시에 보내지 않아요', cls: 'bg-orange-50 text-orange-800' },
+  reconfirm: { link: 'kankan.kr/reconfirm/…', foot: '답이 없으면 마감 시각에 자동 취소돼요', cls: 'bg-amber-50 text-amber-900' },
+  cancel: { link: null, foot: '비운 자리는 바로 다른 손님에게 안내돼요', cls: 'bg-stone-100 text-stone-700' },
+  noshow: { link: null, foot: '노쇼가 기록됐어요 · 누적되면 예약이 제한돼요', cls: 'bg-rose-50 text-rose-800' },
+} as const;
 
 function Screen({ scene, ctx }: { scene: Scene; ctx: Ctx }) {
   switch (scene.kind) {
@@ -94,7 +101,8 @@ function Screen({ scene, ctx }: { scene: Scene; ctx: Ctx }) {
           </div>
         </Page>
       );
-    case 'sms':
+    case 'sms': {
+      const t = SMS_TONE[scene.tone];
       return (
         <div className="flex h-full flex-col">
           <div className="flex items-center gap-2 border-b border-stone-200 bg-white px-3 py-2">
@@ -108,18 +116,20 @@ function Screen({ scene, ctx }: { scene: Scene; ctx: Ctx }) {
               initial={{ opacity: 0, y: 10, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: 0.15, type: 'spring', damping: 22, stiffness: 300 }}
-              className="max-w-[92%] rounded-2xl rounded-tl-md bg-white p-2.5 text-[11px] leading-snug text-pretty text-stone-800 shadow-sm ring-1 ring-stone-200"
+              className="max-w-[92%] rounded-2xl rounded-tl-md bg-white p-2.5 text-[11px] leading-snug text-pretty whitespace-pre-line text-stone-800 shadow-sm ring-1 ring-stone-200"
             >
               {scene.body}
-              <span className="mt-1 block font-semibold text-teal-700 underline">kankan.kr/offer/…</span>
+              {t.link && <span className="mt-1 block font-semibold text-teal-700 underline">{t.link}</span>}
             </motion.div>
             <p className="mt-1 text-[9px] text-stone-400">방금</p>
           </div>
-          <p className="flex items-center justify-center gap-1 bg-orange-50 py-2 text-[10px] font-semibold text-orange-800">
-            <MessageSquareText className="size-3" aria-hidden />다른 사람에게 동시에 보내지 않아요
+          <p className={`flex items-center justify-center gap-1 px-2 py-2 text-center text-[10px] font-semibold ${t.cls}`}>
+            <MessageSquareText className="size-3 shrink-0" aria-hidden />
+            {t.foot}
           </p>
         </div>
       );
+    }
     case 'offer':
       return (
         <Page title="자리가 났어요" ctx={ctx} who={scene.who}>
@@ -132,8 +142,94 @@ function Screen({ scene, ctx }: { scene: Scene; ctx: Ctx }) {
               </p>
             )}
           </div>
-          <Press>변경 확정</Press>
+          <Press>{scene.from ? '변경 확정' : '예약 확정'}</Press>
           <p className="mt-2 text-center text-[10px] text-stone-400">로그인·앱 설치 없이 링크 한 번</p>
+        </Page>
+      );
+    case 'reconfirm':
+      return (
+        <Page title="오늘 오시나요?" ctx={ctx} who={scene.who}>
+          <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-amber-200">
+            <p className="text-sm font-bold tabular-nums">{slotText(scene, ctx)}</p>
+            <p className="mt-1 text-[10px] font-semibold text-amber-800">{fmtTime(scene.deadline)}까지 응답이 없으면 자동 취소돼요</p>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
+            {scene.answer === 'YES' ? <Press inline>갈게요</Press> : <span className="rounded-xl bg-teal-700 py-2 text-center text-[11px] font-semibold text-white">갈게요</span>}
+            <span className="rounded-xl bg-white py-2 text-center text-[11px] font-semibold text-stone-700 ring-1 ring-stone-200">취소할게요</span>
+          </div>
+          {scene.answer === null && (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.6 }}
+              className="mt-4 rounded-xl bg-stone-100 px-3 py-2 text-center text-[10px] text-pretty text-stone-600"
+            >
+              {ctx.nameOf(scene.who)}님은 이 문자를 열지 않았어요…
+            </motion.p>
+          )}
+        </Page>
+      );
+    case 'pull':
+      return (
+        <Page title="더 일찍 오실래요?" ctx={ctx} who={scene.who}>
+          <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-sky-200">
+            <p className="text-[10px] font-semibold text-sky-800">{fmtTime(scene.expiresAt)}까지 확정 가능</p>
+            <p className="mt-1 text-[11px] text-stone-400 line-through tabular-nums">{slotText(scene.from, ctx)}</p>
+            <ArrowDown className="mx-auto my-0.5 size-3.5 text-sky-700" aria-hidden />
+            <p className="text-sm font-bold tabular-nums">{slotText(scene, ctx)}</p>
+            {scene.discountPct > 0 && (
+              <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                <Tag className="size-3" aria-hidden />현장에서 {scene.discountPct}% 할인
+              </p>
+            )}
+          </div>
+          <Press>앞당기기 확정</Press>
+          <p className="mt-2 text-center text-[10px] text-pretty text-stone-400">원래 예약은 확정하는 순간 자동으로 옮겨져요</p>
+        </Page>
+      );
+    case 'deal': {
+      const hours = (scene.endAt - scene.startAt) / HOUR;
+      const price = Math.round((ctx.story.hourlyPrice * hours * (100 - scene.discountPct)) / 100 / 100) * 100;
+      return (
+        <Page title="오늘 타임딜" ctx={ctx} who={scene.who}>
+          <p className="mb-2 flex items-center gap-1 text-[10px] text-stone-500">
+            <Zap className="size-3 text-amber-600" aria-hidden />예약 페이지 맨 위에 뜨는 지금 바로 이용 가능한 칸
+          </p>
+          <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-amber-300">
+            <p className="flex items-center justify-between text-xs font-bold tabular-nums">
+              {slotText(scene, ctx)}
+              <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900">타임딜</span>
+            </p>
+            <p className="mt-1 text-[11px] text-stone-600">
+              {price.toLocaleString('ko-KR')}원{scene.discountPct > 0 && <> · {scene.discountPct}% 할인</>}
+            </p>
+            <Press>바로 예약</Press>
+          </div>
+        </Page>
+      );
+    }
+    case 'qr':
+      return (
+        <Page title="매장 QR로 체크인" ctx={ctx} who={scene.who}>
+          <div className="relative mx-auto grid size-36 place-items-center rounded-2xl bg-stone-900">
+            <FakeQr />
+            {['top-2 left-2 border-t-2 border-l-2', 'top-2 right-2 border-t-2 border-r-2', 'bottom-2 left-2 border-b-2 border-l-2', 'bottom-2 right-2 border-b-2 border-r-2'].map((c) => (
+              <span key={c} className={`absolute size-5 rounded-sm border-teal-300 ${c}`} aria-hidden />
+            ))}
+            <motion.span
+              aria-hidden
+              className="absolute inset-x-4 h-0.5 rounded bg-teal-300/90"
+              initial={{ top: '18%' }}
+              animate={{ top: ['18%', '82%', '18%'] }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          </div>
+          <p className="mt-2 flex items-center justify-center gap-1 text-[10px] text-stone-500">
+            <QrCode className="size-3" aria-hidden />카운터 태블릿 QR · 30초마다 바뀜
+          </p>
+          <span className="mt-2 block rounded-lg bg-white px-2 py-1.5 text-[10px] tabular-nums ring-1 ring-stone-200">{phoneOf(scene.who, ctx)}</span>
+          <Press>방문 확인</Press>
+          <p className="mt-1.5 text-center text-[10px] text-stone-400">{slotText(scene, ctx)} · 시작 ±15분 안에만</p>
         </Page>
       );
     case 'done':
@@ -151,8 +247,9 @@ function Screen({ scene, ctx }: { scene: Scene; ctx: Ctx }) {
   }
 }
 
-const slotText = (s: SlotRef, ctx: Ctx) => `${ctx.room(s.resourceId)} ${fmtTime(s.startAt)}–${fmtEnd(s.startAt + HOUR)}`;
+const slotText = (s: SlotRef, ctx: Ctx) => `${ctx.room(s.resourceId)} ${fmtTime(s.startAt)}–${fmtEnd(s.endAt ?? s.startAt + HOUR)}`;
 const same = (a: SlotRef, b: SlotRef) => a.resourceId === b.resourceId && a.startAt === b.startAt;
+const phoneOf = (who: Letter, ctx: Ctx) => `010-****-${String(ctx.story.cast.findIndex((c) => c.letter === who) + 1).padStart(4, '0')}`;
 
 function Grid({ scene, ctx, dim }: { scene: Extract<Scene, { kind: 'grid' }>; ctx: Ctx; dim?: boolean }) {
   const hours = Array.from({ length: Math.round((ctx.story.to - ctx.story.from) / HOUR) }, (_, k) => ctx.story.from + k * HOUR);
@@ -202,6 +299,25 @@ function Grid({ scene, ctx, dim }: { scene: Extract<Scene, { kind: 'grid' }>; ct
   );
 }
 
+/** 장식용 QR 무늬(고정 패턴). 실제 체크인 QR은 /store/[id]/qr 에서 서명 토큰으로 만든다 */
+function FakeQr() {
+  const n = 13;
+  const on = (x: number, y: number) => {
+    const finder = (cx: number, cy: number) => x >= cx && x < cx + 4 && y >= cy && y < cy + 4 && !(x === cx + 1 && y > cy && y < cy + 3) && !(x === cx + 2 && y > cy && y < cy + 3);
+    if (finder(0, 0) || finder(n - 4, 0) || finder(0, n - 4)) return true;
+    if ((x < 5 && y < 5) || (x > n - 6 && y < 5) || (x < 5 && y > n - 6)) return false;
+    return ((x * 7 + y * 13 + x * y) % 5) < 2;
+  };
+  return (
+    <svg viewBox={`0 0 ${n} ${n}`} className="size-24 rounded bg-white p-1" aria-hidden shapeRendering="crispEdges">
+      {Array.from({ length: n * n }, (_, k) => {
+        const x = k % n, y = Math.floor(k / n);
+        return on(x, y) ? <rect key={k} x={x} y={y} width={1} height={1} fill="#1c1917" /> : null;
+      })}
+    </svg>
+  );
+}
+
 function WithSheet({ under, children }: { under: ReactNode; children: ReactNode }) {
   return (
     <div className="relative h-full">
@@ -237,7 +353,7 @@ function Fields({ who, ctx }: { who: Letter; ctx: Ctx }) {
   return (
     <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[10px]">
       <span className="rounded-lg bg-stone-50 px-2 py-1.5 ring-1 ring-stone-200">{ctx.nameOf(who)}</span>
-      <span className="rounded-lg bg-stone-50 px-2 py-1.5 tabular-nums ring-1 ring-stone-200">010-****-000{'ABCDE'.indexOf(who) + 1}</span>
+      <span className="rounded-lg bg-stone-50 px-2 py-1.5 tabular-nums ring-1 ring-stone-200">{phoneOf(who, ctx)}</span>
       <span className="col-span-2 rounded-lg bg-stone-50 px-2 py-1.5 tabular-nums ring-1 ring-stone-200">인증번호 123456</span>
     </div>
   );

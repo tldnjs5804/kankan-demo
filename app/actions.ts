@@ -126,6 +126,22 @@ export async function settingsAction(_: Prev, f: FormData): Promise<ActionResult
   for (const k of ['reconfirmEnabled', 'pullEnabled']) patch[k] = f.get(k) === 'on';
   return run(() => svc.updateSettings(svc.db(), str(f, 'store'), patch));
 }
+/** 데이터 최적화 패널의 "추천값 적용": 보낸 설정 키만 바꾸고 나머지(켜기/끄기 포함)는 건드리지 않는다. */
+const INSIGHT_KEYS = ['reconfirmDayBeforeHour', 'reconfirmHoursBefore', 'offerMinutes', 'pullDiscountPct'] as const;
+/** 시연창은 연습실 데모 매장만 바꾼다(폼의 store 값은 믿지 않는다). */
+const INSIGHT_STORE = 'practice';
+export async function applyInsightAction(_: Prev, f: FormData): Promise<ActionResult> {
+  const patch: Record<string, unknown> = {};
+  for (const k of INSIGHT_KEYS) {
+    const v = str(f, k).trim();
+    if (v !== '') patch[k] = v; // 빈 값이 Number('') = 0 으로 들어가지 않게
+  }
+  if (Object.keys(patch).length === 0) return { ok: false, message: '적용할 값이 없어요.' };
+  return run(() => {
+    svc.updateSettings(svc.db(), INSIGHT_STORE, patch);
+    return { message: `${str(f, 'label') || '설정'}: 데모 매장(연습실)에 반영했어요.` };
+  });
+}
 
 // ── 데모 ──
 export async function clockAction(f: FormData) {

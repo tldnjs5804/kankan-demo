@@ -8,6 +8,7 @@ import { Badge, Empty, SectionTitle, TONE, statusTone } from '@/components/ui';
 import { HOUR } from '@/lib/engine';
 import { REASON_LABEL, STAGE_LABEL, customerLabel, fmtDate, fmtDateTime, fmtEnd, fmtTime } from '@/lib/format';
 import { db, getStoreBySlug, getStores, ownerDashboard, sync } from '@/lib/service';
+import { PLANS, breakEven } from '@/lib/plans';
 
 const won = (n: number) => n.toLocaleString('ko-KR');
 
@@ -49,7 +50,7 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
             </Link>
           ))}
           <Link href="/owner/flow" className="inline-flex min-h-9 items-center rounded-md px-3 font-semibold text-teal-800 hover:text-teal-950">
-            흐름 한눈에
+            한눈에 보기
           </Link>
           <Link href={`/owner/settings?store=${store.slug}`} className="inline-flex min-h-9 items-center rounded-md px-3 font-semibold text-stone-600 hover:text-stone-900">
             설정
@@ -86,28 +87,29 @@ export default async function OwnerPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
-      <section className="mt-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-stone-200/70" aria-label="이번 달 칸칸 요금">
+      <section className="mt-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-stone-200/70" aria-label="이번 달 되찾은 매출">
         <div className="flex flex-wrap items-start gap-4">
           <span className="grid size-9 place-items-center rounded-xl bg-stone-100 text-stone-700">
             <Receipt className="size-[18px]" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-stone-500">이번 달 칸칸 요금</p>
+            <p className="text-xs text-stone-500">이번 달 칸칸이 되찾은 매출</p>
             <p className="text-2xl font-bold tracking-tight tabular-nums">
-              {won(dash.bill.total)}
-              <span className="ml-1 text-xs font-medium text-stone-500">원 · 상한 {won(dash.bill.cap)}원</span>
+              {won(dash.recovered.net)}
+              <span className="ml-1 text-xs font-medium text-stone-500">원 · 이용 완료 {dash.recovered.count}건</span>
             </p>
             <p className="mt-1 text-xs text-stone-600">
-              청구 {dash.bill.chargedCount}건: 칸칸이 새 손님으로 다시 채우고 이용까지 끝난 예약만
-              {dash.bill.waived > 0 && <> · 상한 넘은 {won(dash.bill.waived)}원 면제</>}
-              {dash.bill.pendingCount > 0 && <> · 이용 전 {dash.bill.pendingCount}건(예정 {won(dash.bill.pendingFee)}원)</>}
+              새 손님으로 다시 채운 예약 매출 − 당김 할인(예약을 옮긴 것은 0원)
+              {dash.recovered.pendingCount > 0 && <> · 이용 전 {dash.recovered.pendingCount}건(예정 {won(dash.recovered.pendingRevenue)}원)</>}
             </p>
           </div>
-          <ul className="flex flex-wrap gap-1.5 text-xs text-stone-600" aria-label="청구하지 않는 경우">
-            <li className="rounded-full bg-stone-100 px-2.5 py-1">예약 옮기기·당김 {dash.bill.excluded.MOVE ?? 0}건 0원</li>
-            <li className="rounded-full bg-stone-100 px-2.5 py-1">노쇼·취소 {dash.bill.excluded.NOT_USED ?? 0}건 0원</li>
-            <li className="rounded-full bg-stone-100 px-2.5 py-1">사장님이 받은 예약 0원</li>
-          </ul>
+          <div className="text-xs text-stone-600">
+            <p>
+              Basic 월 {won(PLANS[0].monthly!)}원 대비 <b className="text-stone-900 tabular-nums">{Math.round((dash.recovered.net / PLANS[0].monthly!) * 100)}%</b>
+            </p>
+            <p>본전까지 회수 {breakEven(PLANS[0].monthly!, v.hourlyPrice)}건(1시간 {won(v.hourlyPrice)}원 기준)</p>
+            <Link href="/owner/flow?ch=settle" className="inline-flex min-h-9 items-center font-semibold text-teal-800 underline">요금제 비교 보기</Link>
+          </div>
         </div>
       </section>
 

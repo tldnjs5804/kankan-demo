@@ -1,7 +1,7 @@
 // 칸칸 과금 규칙: "순증 + 이용 완료" 예약에만, 회복 매출의 10% 이하, 매장별 월 상한
 import { describe, expect, it } from 'vitest';
 import { HOUR } from '@/lib/engine/types';
-import { chargeFor, feeFor, monthlyBill, monthlyCap, PRICING, type BillingReservation } from '@/lib/engine/billing';
+import { chargeFor, feeFor, monthlyBill, monthlyCap, PRICING, recovered, type BillingReservation } from '@/lib/engine/billing';
 
 const NOW = Date.UTC(2026, 11, 9, 12);
 const past = NOW - 5 * HOUR;
@@ -93,5 +93,21 @@ describe('monthlyCap / monthlyBill: 매장별 월 상한', () => {
     expect(bill.total).toBe(0);
     expect(bill.pendingCount).toBe(1);
     expect(bill.pendingFee).toBe(1000);
+  });
+});
+
+describe('recovered: 칸칸이 되찾은 매출', () => {
+  it('새 손님으로 채우고 이용을 마친 예약의 매출을 더하고, 당김 할인으로 깎인 금액은 뺀다', () => {
+    const items = [
+      r({ id: 1, source: 'WAITLIST' }), // 15,000
+      r({ id: 2, source: 'TIMEDEAL', discountPct: 20 }), // 12,000
+      r({ id: 3, source: 'TIMEDEAL', startAt: past, endAt: past + 40 * 60_000 }), // 10,000
+      r({ id: 4, source: 'PULL', movedFromStart: past + 3 * HOUR, discountPct: 10 }), // 할인 비용 1,500
+      r({ id: 5, source: 'WAITLIST', movedFromStart: past - HOUR }), // 옮기기: 0
+      r({ id: 6, source: 'DIRECT' }), // 직접 예약: 0
+      r({ id: 7, source: 'TIMEDEAL', status: 'NO_SHOW' }), // 이용 안 함: 0
+      r({ id: 8, source: 'WAITLIST', status: 'CONFIRMED', startAt: future, endAt: future + HOUR }), // 이용 전
+    ];
+    expect(recovered(items, 15_000, NOW)).toEqual({ count: 3, revenue: 37_000, discountCost: 1_500, net: 35_500, pendingCount: 1, pendingRevenue: 15_000 });
   });
 });

@@ -7,7 +7,7 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="text-2xl font-bold tracking-tight">칸칸</h1>
-      <p className="mt-1 text-sm text-stone-600">취소·노쇼로 생긴 빈 칸을 대기자, 당김, 타임딜 순서로 다시 채웁니다.</p>
+      <p className="mt-1 text-sm text-pretty text-stone-600">소상공인 예약 운영 · 노쇼 손실 회수 SaaS. 손님은 앱 없이 문자 링크로 예약하고, 취소·노쇼로 생긴 빈 칸은 대기 손님 → 당김 할인 → 타임딜 순서로 다시 채워요.</p>
 
       <ul className="mt-6 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
         {stores.map((s) => (
@@ -22,7 +22,7 @@ export default function Home() {
       </ul>
 
       <div className="mt-6 flex flex-wrap gap-2">
-        <Link href="/owner/flow" className={btn('primary')}>사장님 시점: 빈 칸이 다시 채워지는 흐름 보기</Link>
+        <Link href="/owner/flow" className={btn('primary')}>칸칸 한눈에 보기 (하루 흐름 · 정산 · 데이터 최적화 · 업종 모듈)</Link>
         <Link href="/demo" className={btn('secondary')}>데모 도구 (시계 · 문자함 · 초기화)</Link>
       </div>
     </main>

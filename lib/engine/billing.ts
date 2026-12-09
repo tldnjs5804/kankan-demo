@@ -59,6 +59,43 @@ export function chargeFor(r: BillingReservation, hourlyPrice: number, now: Ms): 
   return { state: used ? 'CHARGED' : 'PENDING', fee, reason: null };
 }
 
+export interface Recovered {
+  /** 새 손님으로 채우고 이용까지 끝난 예약 수 */
+  count: number;
+  /** 그 예약들의 매출(할인 반영) */
+  revenue: number;
+  /** 당김(앞당긴 예약)에 준 할인 금액 */
+  discountCost: number;
+  /** 되찾은 매출 = revenue − discountCost */
+  net: number;
+  pendingCount: number;
+  pendingRevenue: number;
+}
+
+const revenueOf = (r: BillingReservation, hourlyPrice: number) =>
+  Math.round(hourlyPrice * ((r.endAt - r.startAt) / HOUR) * (1 - r.discountPct / 100));
+
+/**
+ * 칸칸이 되찾은 매출: 요금(chargeFor)과 같은 기준(순증·이용 완료)으로 센 예약의 매출에서
+ * 당김으로 옮긴 예약의 할인 금액을 뺀다. 요금제 손익분기 계산에 쓴다.
+ */
+export function recovered(items: BillingReservation[], hourlyPrice: number, now: Ms): Recovered {
+  let count = 0, revenue = 0, discountCost = 0, pendingCount = 0, pendingRevenue = 0;
+  for (const r of items) {
+    const c = chargeFor(r, hourlyPrice, now);
+    if (c.state === 'CHARGED') {
+      count++;
+      revenue += revenueOf(r, hourlyPrice);
+    } else if (c.state === 'PENDING') {
+      pendingCount++;
+      pendingRevenue += revenueOf(r, hourlyPrice);
+    } else if (r.source === 'PULL' && r.discountPct > 0 && !NOT_USED.includes(r.status)) {
+      discountCost += Math.round(hourlyPrice * ((r.endAt - r.startAt) / HOUR) * (r.discountPct / 100));
+    }
+  }
+  return { count, revenue, discountCost, net: revenue - discountCost, pendingCount, pendingRevenue };
+}
+
 export const monthlyCap = (resourceCount: number): number =>
   PRICING.capBase + Math.max(0, resourceCount - PRICING.capResources) * PRICING.capPerExtraResource;
 

@@ -137,29 +137,71 @@ await step('타임딜 목록: 못 채운 공실 노출', async () => {
   assert.ok((await p.getByRole('button').count()) > 0, '타임딜 예약 버튼이 없음');
 });
 
-await step('사장님 흐름 한눈에: A~E 연쇄(취소 → 2순위 D 이동 → D의 1순위 칸 열림 → E 확정)를 단계별로 재생', async () => {
+await step('칸칸 한눈에 보기: 하루 흐름(연쇄 회수 → 재확인 자동 취소 → 당김 → 타임딜 → 노쇼 재판매) + 정산·최적화·업종 모듈', async () => {
   const p = await fresh({ width: 1440, height: 1000 });
   await p.goto(`${BASE}/owner`);
-  await p.getByRole('link', { name: '흐름 한눈에' }).click();
+  await p.getByRole('link', { name: '한눈에 보기' }).click();
   await p.waitForURL(/\/owner\/flow/);
   await p.getByText('A 손님 예약').first().waitFor();
-  // 손님 휴대폰: D가 C룸 15시를 예약(1순위)하면서 A룸 15시를 2순위로 거는 시트
-  await p.getByRole('button', { name: /^4단계/ }).click();
+  const cell = (re) => p.getByRole('img', { name: re }).waitFor();
   const phone = p.getByRole('complementary', { name: '손님 휴대폰 화면' });
+  // 1장: D가 C룸 15시를 예약(1순위)하면서 A룸 15시를 2순위로 거는 시트
+  await p.getByRole('button', { name: /^4단계/ }).click();
   await phone.getByText('도윤서').first().waitFor();
   await phone.getByText('예약하고 대기 걸기').waitFor();
   await phone.getByText('예약(1순위) 확정 + 2순위 대기').waitFor();
-  await p.getByRole('img', { name: /C룸 15:00, D 손님 예약/ }).waitFor();
-  await p.getByRole('button', { name: /^6단계/ }).click();
+  await cell(/C룸 15:00, D 손님 예약/);
+  // 2장: A 취소 → D(2순위) 이동 → D의 1순위 칸 → E 확정
+  await p.getByRole('button', { name: /^7단계/ }).click();
   await phone.getByText(/A룸 .*15:00~16:00 자리가 났어요/).waitFor();
-  await p.getByRole('img', { name: /A룸 15:00, 공실, 2순위.*D 손님에게 자리 안내 문자/ }).waitFor();
+  await cell(/A룸 15:00, 공실, 2순위.*D 손님에게 자리 안내 문자/);
   await p.getByRole('button', { name: '다음 단계' }).click();
-  await p.getByRole('img', { name: /A룸 15:00, D 손님 예약/ }).waitFor();
-  await p.getByRole('img', { name: /C룸 15:00, 공실, 1순위.*E 손님에게 자리 안내 문자/ }).waitFor();
+  await cell(/A룸 15:00, D 손님 옮겨옴/);
+  await cell(/C룸 15:00, 공실, 1순위.*E 손님에게 자리 안내 문자/);
   await p.getByRole('button', { name: '다음 단계' }).click();
-  await p.getByRole('img', { name: /C룸 15:00, E 손님 예약/ }).waitFor();
+  await cell(/C룸 15:00, E 손님 대기 확정/);
+  // 3·4장: B 재확인 무응답 → 자동 취소 → F 당김 → 비게 된 20시 타임딜 → H
+  await p.getByRole('button', { name: /^11단계/ }).click();
+  await cell(/B룸 15:00, 공실, 당김.*B 손님 무응답 취소.*F 손님에게 당김 제안 문자/);
+  await p.getByRole('button', { name: '다음 단계' }).click();
+  await phone.getByText('앞당기기 확정').waitFor();
+  await cell(/B룸 15:00, F 손님 당김/);
+  await cell(/B룸 20:00, 공실, 타임딜/);
+  await p.getByRole('button', { name: '다음 단계' }).click();
+  await cell(/B룸 20:00, H 손님 타임딜/);
+  // 5장: G 노쇼 → 남은 시간 타임딜 → I
+  await p.getByRole('button', { name: /^16단계/ }).click();
+  await cell(/C룸 17:00, 공실, 타임딜.*G 손님 노쇼/);
+  await p.getByRole('button', { name: '다음 단계' }).click();
+  await cell(/C룸 17:00, I 손님 타임딜/);
   assert.equal(await p.getByRole('img', { name: /공실/ }).count(), 0, '마지막 단계에 공실이 남음');
   await p.screenshot({ path: `${OUT}/owner-flow-1440.png`, fullPage: true });
+  // 6장: 정산 · 요금제
+  await p.getByRole('button', { name: /^6장/ }).click();
+  await p.getByText('합계(새 손님 매출 − 당김 할인)').waitFor();
+  await p.getByRole('region', { name: '오늘 하루 정산' }).getByText('39,250원').first().waitFor();
+  await p.getByRole('region', { name: '요금제와 손익분기' }).getByText('1.2건').waitFor();
+  await p.screenshot({ path: `${OUT}/owner-flow-settle-1440.png`, fullPage: true });
+  // 7장: 데이터 최적화 → 재확인 시점 추천을 데모 매장에 적용 → 반영 확인 → 기본값으로 되돌리기
+  await p.getByRole('button', { name: /^7장/ }).click();
+  const rc = p.getByRole('region', { name: '재확인 문자 시점별 응답률' });
+  await rc.getByRole('button', { name: '데모 매장에 적용' }).click();
+  await p.getByText('재확인 문자 시점: 데모 매장(연습실)에 반영했어요.').waitFor();
+  await rc.getByText(/지금 설정\(전날 \d+시 · 당일 \d+시간 전\)이 응답률이 가장 높은 시점/).waitFor();
+  await p.screenshot({ path: `${OUT}/owner-flow-insights-1440.png`, fullPage: true });
+  await p.getByRole('button', { name: '데모 매장 기본값으로' }).click();
+  await rc.getByRole('button', { name: '데모 매장에 적용' }).waitFor();
+  // 8장: 업종 모듈
+  await p.getByRole('button', { name: /^8장/ }).click();
+  await p.getByRole('heading', { name: '스크린골프' }).waitFor();
+  // 모바일: 가로 넘침 없음
+  const m = await fresh();
+  for (const ch of ['book', 'insights']) {
+    await m.goto(`${BASE}/owner/flow?ch=${ch}`);
+    await m.getByRole('heading', { name: '칸칸 한눈에 보기' }).waitFor();
+    assert.equal(await m.evaluate(() => document.documentElement.scrollWidth), 390, `${ch} 모바일 가로 넘침`);
+  }
+  await m.screenshot({ path: `${OUT}/owner-flow-insights-390.png`, fullPage: true });
 });
 
 await step('업종별 사장님 화면(미용실·식당) + 설정 저장', async () => {
